@@ -15,8 +15,12 @@
     repo: null,
     posts: [],
     activePath: '',
+    currentPost: null,
     loading: false,
-    toastTimer: 0
+    toastTimer: 0,
+    editing: null,
+    dirty: false,
+    saving: false
   };
 
   const $ = (id) => document.getElementById(id);
@@ -33,6 +37,7 @@
   const postList = $('post-list');
   const refreshBtn = $('refresh-btn');
   const logoutBtn = $('logout-btn');
+  const newPostBtn = $('new-post-btn');
   const detailEmpty = $('detail-empty');
   const detail = $('detail');
   const detailTitle = $('detail-title');
@@ -40,7 +45,27 @@
   const detailBadge = $('detail-badge');
   const detailBody = $('detail-body');
   const detailRaw = $('detail-raw');
+  const editPostBtn = $('edit-post-btn');
+  const deletePostBtn = $('delete-post-btn');
+  const editor = $('editor');
+  const editorTitle = $('editor-title');
+  const editorHint = $('editor-hint');
+  const editorError = $('editor-error');
+  const editorSave = $('editor-save');
+  const editorCancel = $('editor-cancel');
+  const slugField = $('slug-field');
+  const fieldTitle = $('field-title');
+  const fieldSlug = $('field-slug');
+  const fieldDate = $('field-date');
+  const fieldCategories = $('field-categories');
+  const fieldTags = $('field-tags');
+  const fieldDescription = $('field-description');
+  const fieldMathjax = $('field-mathjax');
+  const fieldBody = $('field-body');
+  const editorPreview = $('editor-preview');
   const toast = $('toast');
+
+  let previewTimer = 0;
 
   // ---------- 存储 ----------
 
@@ -67,6 +92,16 @@
     const binary = atob(clean);
     const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
     return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  function encodeBase64Utf8(text) {
+    const bytes = new TextEncoder().encode(text);
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
   }
 
   function normalizeList(value) {
@@ -121,6 +156,48 @@
     return Number.isNaN(time) ? 0 : time;
   }
 
+  function nowDateTimeLocal() {
+    const date = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return [
+      date.getFullYear(),
+      pad(date.getMonth() + 1),
+      pad(date.getDate())
+    ].join('-') + 'T' + pad(date.getHours()) + ':' + pad(date.getMinutes());
+  }
+
+  function toDateTimeLocal(value) {
+    const text = String(value || '').trim();
+    const match = text.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/);
+    if (match) return match[1] + 'T' + match[2];
+    const dateOnly = text.match(/^(\d{4}-\d{2}-\d{2})$/);
+    if (dateOnly) return dateOnly[1] + 'T00:00';
+    return nowDateTimeLocal();
+  }
+
+  function frontMatterDate(localValue) {
+    if (!localValue) return formatDate(new Date());
+    const text = String(localValue).replace('T', ' ');
+    return text.length === 16 ? text + ':00' : text;
+  }
+
+  function sanitizeSlug(value) {
+    return String(value || '')
+      .trim()
+      .replace(/\.md$/i, '')
+      .replace(/[\\/:*?"<>|#%{}^~\[\]`]/g, '-')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^[-.]+|[-.]+$/g, '');
+  }
+
+  function makeTimestampSlug() {
+    const date = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return 'post-' + date.getFullYear() + pad(date.getMonth() + 1) + pad(date.getDate())
+      + '-' + pad(date.getHours()) + pad(date.getMinutes()) + pad(date.getSeconds());
+  }
+
   function showError(message) {
     loginError.textContent = message || '';
     loginError.hidden = !message;
@@ -144,6 +221,18 @@
     }
     if (error.status === 404) return '找不到仓库或没有访问权限，请检查 Token 的仓库授权。';
     return error.message || '请求失败，请稍后重试。';
+  }
+
+  function writeErrorText(error) {
+    if (error.status === 401) return 'Token 无效或已过期，请重新登录。';
+    if (error.status === 403) {
+      if (error.rateLimited) return errorText(error);
+      return 'Token 没有写入权限。请重新生成 Token，并把 Contents 设为 Read and write。';
+    }
+    if (error.status === 404) return '文件不存在，或 Token 没有这个仓库的访问权限。';
+    if (error.status === 409) return '文件已被其他人修改，请刷新后重新编辑。';
+    if (error.status === 422) return '保存失败：文件名可能已存在，或内容格式不合法。';
+    return error.message || '操作失败，请稍后重试。';
   }
 
   // ---------- GitHub API ----------
@@ -220,7 +309,9 @@
     state.repo = null;
     state.posts = [];
     state.activePath = '';
+    state.currentPost = null;
     clearSavedToken();
+    resetEditorState();
     resetDetail();
     postList.textContent = '';
     listStatus.textContent = '';
@@ -250,7 +341,7 @@
       enterDashboard(user, repo);
 
       if (repo.permissions && repo.permissions.push === false) {
-        toastMessage('当前 Token 只有读取权限，P2 的保存功能会失败。', 'warn');
+        toastMessage('当前 Token 只有读取权限，保存文章会失败。', 'warn');
       }
     } catch (error) {
       state.token = '';
@@ -340,7 +431,7 @@
       posts.sort((a, b) => (b.dateValue || 0) - (a.dateValue || 0));
       state.posts = posts;
 
-      if (state.activePath) {
+      if (!state.editing && state.activePath) {
         const active = posts.find((post) => post.path === state.activePath);
         if (active) renderDetail(active);
         else resetDetail();
@@ -421,7 +512,7 @@
     if (!count) {
       const empty = document.createElement('div');
       empty.className = 'empty';
-      empty.textContent = '还没有文章。P2 会在这里加入「新建文章」。';
+      empty.textContent = '还没有文章。点击右上角「新建」写第一篇。';
       postList.appendChild(empty);
       return;
     }
@@ -430,7 +521,13 @@
     appendSection('草稿', drafts);
   }
 
-  // ---------- 详情渲染 ----------
+  function updateActiveRow() {
+    document.querySelectorAll('.post-row').forEach((row) => {
+      row.classList.toggle('is-active', row.dataset.path === state.activePath);
+    });
+  }
+
+  // ---------- Markdown 预览 ----------
 
   function addChip(container, text, className) {
     const chip = document.createElement('span');
@@ -440,7 +537,8 @@
   }
 
   function rewriteImages(container, post) {
-    const assetDir = post.dir + '/' + post.name;
+    const baseDir = post && post.dir ? post.dir : POSTS_DIR;
+    const name = post && post.name ? post.name : '';
 
     container.querySelectorAll('img').forEach((img) => {
       const original = img.getAttribute('src') || '';
@@ -453,8 +551,10 @@
       let repoPath;
       if (src.startsWith('/')) {
         repoPath = 'source' + src;
+      } else if (name) {
+        repoPath = baseDir + '/' + name + '/' + src;
       } else {
-        repoPath = assetDir + '/' + src;
+        return;
       }
       repoPath = repoPath.replace(/^\/+/, '');
 
@@ -464,7 +564,27 @@
     });
   }
 
+  function renderMarkdownInto(container, body, post) {
+    if (!body || !body.trim()) {
+      container.textContent = '（正文为空）';
+      return;
+    }
+
+    const html = window.marked.parse(body, { gfm: true, breaks: false });
+    container.innerHTML = window.DOMPurify.sanitize(html, {
+      USE_PROFILES: { html: true },
+      FORBID_ATTR: ['style']
+    });
+    rewriteImages(container, post);
+
+    container.querySelectorAll('a').forEach((link) => {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    });
+  }
+
   function renderDetail(post) {
+    state.currentPost = post;
     detailEmpty.hidden = true;
     detail.hidden = false;
 
@@ -479,24 +599,7 @@
     detailBadge.className = post.draft ? 'draft-badge-lg' : 'published-badge';
     detailBadge.textContent = post.draft ? '草稿' : '已发布';
 
-    if (!post.body.trim()) {
-      detailBody.textContent = '（正文为空）';
-      detailBody.classList.add('is-empty');
-    } else {
-      detailBody.classList.remove('is-empty');
-      const html = window.marked.parse(post.body, { gfm: true, breaks: false });
-      detailBody.innerHTML = window.DOMPurify.sanitize(html, {
-        USE_PROFILES: { html: true },
-        FORBID_ATTR: ['style']
-      });
-      rewriteImages(detailBody, post);
-
-      detailBody.querySelectorAll('a').forEach((link) => {
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-      });
-    }
-
+    renderMarkdownInto(detailBody, post.body, post);
     detailRaw.textContent = post.raw;
 
     const panel = document.querySelector('.detail-panel');
@@ -504,6 +607,7 @@
   }
 
   function resetDetail() {
+    state.currentPost = null;
     detail.hidden = true;
     detailEmpty.hidden = false;
     detailTitle.textContent = '';
@@ -517,11 +621,383 @@
     const post = state.posts.find((item) => item.path === path);
     if (!post) return;
 
+    if (state.editing) {
+      if (!maybeDiscardEditor()) return;
+      closeEditorState();
+    }
+
     state.activePath = path;
-    document.querySelectorAll('.post-row').forEach((row) => {
-      row.classList.toggle('is-active', row.dataset.path === path);
-    });
+    updateActiveRow();
     renderDetail(post);
+  }
+
+  // ---------- 编辑器 ----------
+
+  function maybeDiscardEditor() {
+    if (!state.editing || !state.dirty) return true;
+    return window.confirm('当前文章有未保存的修改，确定放弃吗？');
+  }
+
+  function resetEditorState() {
+    state.editing = null;
+    state.dirty = false;
+    state.saving = false;
+    editor.hidden = true;
+    editorError.hidden = true;
+    editorSave.disabled = false;
+    editorSave.textContent = '保存';
+  }
+
+  function closeEditorState() {
+    state.editing = null;
+    state.dirty = false;
+    editor.hidden = true;
+    editorError.hidden = true;
+    editorSave.disabled = false;
+    editorSave.textContent = '保存';
+  }
+
+  function showEditor() {
+    detail.hidden = true;
+    detailEmpty.hidden = true;
+    editor.hidden = false;
+    const panel = document.querySelector('.detail-panel');
+    if (panel) panel.scrollTop = 0;
+  }
+
+  function restoreDetailView() {
+    if (state.currentPost) renderDetail(state.currentPost);
+    else resetDetail();
+  }
+
+  function updateEditorHint() {
+    if (!state.editing) {
+      editorHint.textContent = '';
+      return;
+    }
+
+    if (state.editing.mode === 'edit') {
+      editorHint.textContent = state.editing.path + ' · 保存后自动提交到 GitHub，约 1 分钟后线上更新';
+      return;
+    }
+
+    const raw = fieldSlug.value.trim();
+    const slug = raw ? sanitizeSlug(raw) : '';
+    editorHint.textContent = '将保存到 ' + POSTS_DIR + '/' + (slug || '（自动生成文件名）') + '.md · 保存后自动提交到 GitHub';
+  }
+
+  function renderEditorPreview() {
+    if (!state.editing) {
+      editorPreview.textContent = '';
+      return;
+    }
+
+    const name = state.editing.mode === 'edit'
+      ? state.editing.name
+      : sanitizeSlug(fieldSlug.value);
+
+    renderMarkdownInto(editorPreview, fieldBody.value, {
+      dir: state.editing.dir,
+      name
+    });
+  }
+
+  function schedulePreview() {
+    clearTimeout(previewTimer);
+    previewTimer = window.setTimeout(renderEditorPreview, 180);
+  }
+
+  function markDirty() {
+    if (!state.editing) return;
+    state.dirty = true;
+  }
+
+  function openNewPost() {
+    if (state.editing && !maybeDiscardEditor()) return;
+
+    closeEditorState();
+    state.editing = {
+      mode: 'new',
+      path: '',
+      name: '',
+      dir: POSTS_DIR,
+      sha: '',
+      draft: false,
+      data: {}
+    };
+    state.dirty = false;
+    state.currentPost = null;
+    state.activePath = '';
+    updateActiveRow();
+
+    editorTitle.textContent = '新建文章';
+    slugField.hidden = false;
+    fieldTitle.value = '';
+    fieldSlug.value = '';
+    fieldDate.value = nowDateTimeLocal();
+    fieldCategories.value = '';
+    fieldTags.value = '';
+    fieldDescription.value = '';
+    fieldMathjax.checked = false;
+    fieldBody.value = '';
+    editorError.hidden = true;
+    editorSave.disabled = false;
+    editorSave.textContent = '保存';
+
+    showEditor();
+    updateEditorHint();
+    renderEditorPreview();
+    fieldTitle.focus();
+  }
+
+  function openEditPost(post) {
+    if (!post) return;
+    if (state.editing && !maybeDiscardEditor()) return;
+
+    closeEditorState();
+    state.editing = {
+      mode: 'edit',
+      path: post.path,
+      name: post.name,
+      dir: post.dir,
+      sha: post.sha,
+      draft: post.draft,
+      data: post.data || {}
+    };
+    state.dirty = false;
+    state.activePath = post.path;
+    state.currentPost = post;
+    updateActiveRow();
+
+    editorTitle.textContent = post.draft ? '编辑草稿' : '编辑文章';
+    slugField.hidden = true;
+    fieldTitle.value = post.title;
+    fieldSlug.value = post.name;
+    fieldDate.value = toDateTimeLocal(post.dateText);
+    fieldCategories.value = post.categories.join(', ');
+    fieldTags.value = post.tags.join(', ');
+    fieldDescription.value = post.description;
+    fieldMathjax.checked = Boolean(post.data && post.data.mathjax);
+    fieldBody.value = post.body;
+    editorError.hidden = true;
+    editorSave.disabled = false;
+    editorSave.textContent = '保存';
+
+    showEditor();
+    updateEditorHint();
+    renderEditorPreview();
+    fieldTitle.focus();
+  }
+
+  function cancelEditor() {
+    if (!maybeDiscardEditor()) return;
+    closeEditorState();
+    restoreDetailView();
+  }
+
+  function buildEditorPayload() {
+    if (!state.editing) return null;
+
+    const fail = (message, focus) => {
+      editorError.textContent = message;
+      editorError.hidden = false;
+      if (focus) focus.focus();
+      return null;
+    };
+
+    const title = fieldTitle.value.trim();
+    if (!title) return fail('标题不能为空。', fieldTitle);
+
+    const dateValue = fieldDate.value || nowDateTimeLocal();
+    fieldDate.value = dateValue;
+
+    let path;
+    let name;
+    let draft;
+    if (state.editing.mode === 'edit') {
+      path = state.editing.path;
+      name = state.editing.name;
+      draft = state.editing.draft;
+    } else {
+      let slug = sanitizeSlug(fieldSlug.value);
+      if (!slug) slug = makeTimestampSlug();
+      fieldSlug.value = slug;
+      path = POSTS_DIR + '/' + slug + '.md';
+      name = slug;
+      draft = false;
+
+      if (state.posts.some((post) => post.path.toLowerCase() === path.toLowerCase())) {
+        return fail('文件名「' + slug + '」已存在，请换一个。', fieldSlug);
+      }
+    }
+
+    const categories = normalizeList(fieldCategories.value);
+    const tags = normalizeList(fieldTags.value);
+    const description = fieldDescription.value.trim();
+    const mathjax = fieldMathjax.checked;
+
+    const base = state.editing.data && typeof state.editing.data === 'object'
+      ? state.editing.data
+      : {};
+    const data = { ...base, title, date: frontMatterDate(dateValue) };
+    if (categories.length) data.categories = categories;
+    else delete data.categories;
+    if (tags.length) data.tags = tags;
+    else delete data.tags;
+    if (description) data.description = description;
+    else delete data.description;
+    if (mathjax) data.mathjax = true;
+    else delete data.mathjax;
+
+    let yamlText = window.jsyaml.dump(data, {
+      lineWidth: -1,
+      noRefs: true,
+      sortKeys: false
+    });
+    yamlText = yamlText.replace(/^date:\s*(['"])(.+?)\1\s*$/m, 'date: $2');
+    if (!yamlText.endsWith('\n')) yamlText += '\n';
+
+    const body = fieldBody.value.replace(/^\s*\n/, '').replace(/\s+$/, '');
+    const content = '---\n' + yamlText + '---\n' + (body ? '\n' + body + '\n' : '');
+
+    return {
+      path,
+      name,
+      draft,
+      title,
+      content,
+      message: (state.editing.mode === 'edit' ? 'post: update "' : 'post: create "') + title + '"'
+    };
+  }
+
+  async function saveEditor() {
+    if (state.saving || !state.editing) return;
+
+    editorError.hidden = true;
+    let payload;
+    try {
+      payload = buildEditorPayload();
+    } catch (error) {
+      editorError.textContent = '生成 front-matter 失败：' + error.message;
+      editorError.hidden = false;
+      return;
+    }
+    if (!payload) return;
+
+    state.saving = true;
+    editorSave.disabled = true;
+    editorSave.textContent = '保存中…';
+
+    try {
+      const body = {
+        message: payload.message,
+        content: encodeBase64Utf8(payload.content),
+        branch: BRANCH
+      };
+      if (state.editing.mode === 'edit') body.sha = state.editing.sha;
+
+      await api('/repos/' + OWNER + '/' + REPO + '/contents/' + encodePath(payload.path), {
+        method: 'PUT',
+        body: JSON.stringify(body)
+      });
+
+      state.editing = null;
+      state.dirty = false;
+      editor.hidden = true;
+      detail.hidden = true;
+      detailEmpty.hidden = false;
+      state.activePath = payload.path;
+
+      toastMessage('已提交到 GitHub，约 1 分钟后线上更新');
+      await loadPosts();
+    } catch (error) {
+      if (error.status === 401) {
+        logout('登录已失效，请重新输入 Token。');
+        return;
+      }
+      editorError.textContent = writeErrorText(error);
+      editorError.hidden = false;
+    } finally {
+      state.saving = false;
+      editorSave.disabled = false;
+      editorSave.textContent = '保存';
+    }
+  }
+
+  async function deleteCurrentPost() {
+    const post = state.currentPost || state.posts.find((item) => item.path === state.activePath);
+    if (!post) return;
+    if (!window.confirm('确定删除《' + post.title + '》吗？删除也会提交到 GitHub。')) return;
+
+    deletePostBtn.disabled = true;
+    try {
+      await api('/repos/' + OWNER + '/' + REPO + '/contents/' + encodePath(post.path), {
+        method: 'DELETE',
+        body: JSON.stringify({
+          message: 'post: delete "' + post.title + '"',
+          sha: post.sha,
+          branch: BRANCH
+        })
+      });
+
+      state.currentPost = null;
+      state.activePath = '';
+      resetDetail();
+      toastMessage('已删除，约 1 分钟后线上更新');
+      await loadPosts();
+    } catch (error) {
+      if (error.status === 401) {
+        logout('登录已失效，请重新输入 Token。');
+        return;
+      }
+      toastMessage(writeErrorText(error), 'error');
+    } finally {
+      deletePostBtn.disabled = false;
+    }
+  }
+
+  function insertMarkdown(kind) {
+    if (!state.editing) return;
+
+    const start = fieldBody.selectionStart;
+    const end = fieldBody.selectionEnd;
+    const selected = fieldBody.value.slice(start, end);
+    let before = '';
+    let after = '';
+    let placeholder = '';
+
+    switch (kind) {
+      case 'bold':
+        before = '**'; after = '**'; placeholder = '加粗文字';
+        break;
+      case 'italic':
+        before = '*'; after = '*'; placeholder = '斜体文字';
+        break;
+      case 'heading':
+        before = '## '; placeholder = '小标题';
+        break;
+      case 'code':
+        before = '`'; after = '`'; placeholder = 'code';
+        break;
+      case 'codeblock':
+        before = '```\n'; after = '\n```'; placeholder = 'code';
+        break;
+      case 'link':
+        before = '['; after = '](https://)'; placeholder = '链接文字';
+        break;
+      case 'quote':
+        before = '> '; placeholder = '引用内容';
+        break;
+      default:
+        return;
+    }
+
+    const text = selected || placeholder;
+    fieldBody.value = fieldBody.value.slice(0, start) + before + text + after + fieldBody.value.slice(end);
+    fieldBody.focus();
+    fieldBody.selectionStart = start + before.length;
+    fieldBody.selectionEnd = start + before.length + text.length;
+    fieldBody.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
   // ---------- 事件 ----------
@@ -538,8 +1014,38 @@
     });
 
     refreshBtn.addEventListener('click', () => loadPosts());
+    newPostBtn.addEventListener('click', openNewPost);
+    editPostBtn.addEventListener('click', () => {
+      if (state.currentPost) openEditPost(state.currentPost);
+    });
+    deletePostBtn.addEventListener('click', deleteCurrentPost);
+    editorSave.addEventListener('click', saveEditor);
+    editorCancel.addEventListener('click', cancelEditor);
 
-    logoutBtn.addEventListener('click', () => logout());
+    [fieldTitle, fieldSlug, fieldDate, fieldCategories, fieldTags, fieldDescription].forEach((field) => {
+      field.addEventListener('input', markDirty);
+    });
+    fieldSlug.addEventListener('input', updateEditorHint);
+    fieldMathjax.addEventListener('change', markDirty);
+    fieldBody.addEventListener('input', () => {
+      markDirty();
+      schedulePreview();
+    });
+
+    document.querySelectorAll('.editor-toolbar button[data-md]').forEach((button) => {
+      button.addEventListener('click', () => insertMarkdown(button.dataset.md));
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      if (!maybeDiscardEditor()) return;
+      logout();
+    });
+
+    window.addEventListener('beforeunload', (event) => {
+      if (!state.dirty) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
   }
 
   async function init() {
@@ -566,16 +1072,31 @@
     }
   }
 
-  // 仅本地开发时暴露，方便在没有 Token 的情况下验证列表 UI
+  // 仅本地开发时暴露，方便在没有 Token 的情况下验证 UI
   if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
     window.AdminDebug = {
       setPosts(posts) {
         state.posts = posts;
         state.activePath = '';
+        state.currentPost = null;
         renderList();
       },
       selectPost,
-      loadPosts
+      loadPosts,
+      openNewPost,
+      openEditPost(path) {
+        const post = state.posts.find((item) => item.path === path);
+        if (post) openEditPost(post);
+      },
+      buildPayload: buildEditorPayload,
+      getState() {
+        return {
+          editing: state.editing ? { mode: state.editing.mode, path: state.editing.path } : null,
+          dirty: state.dirty,
+          saving: state.saving,
+          posts: state.posts.length
+        };
+      }
     };
   }
 

@@ -100,11 +100,13 @@ git push
 
 ---
 
-## 管理台（P1 · 只读）
+## 管理台（P2 · 编辑）
 
 地址：<https://rxtc2026.github.io/admin/>
 
-P1 已实现：GitHub Token 登录、文章/草稿列表、只读 Markdown 预览。编辑与发布在 P2 加入。
+P2 已实现：GitHub Token 登录、文章/草稿列表、Markdown 分栏编辑、实时预览、新建/编辑/保存/删除、未保存提醒，以及冲突和权限错误提示。图片上传在 P3 加入。
+
+保存会直接提交到 `main`，触发 GitHub Actions 发布（通常 1 分钟后线上更新）。删除也会提交；需要找回时可以从 Git 历史恢复。
 
 登录界面复用了 `source/demo/login/` 的原版视觉（渐变、模糊色块、漂浮方块、动漫图），只把用户名/密码换成了 Token 输入；壁纸压缩后放在 `source/admin/img/`，避免一次加载 5MB 原图。
 
@@ -112,7 +114,7 @@ P1 已实现：GitHub Token 登录、文章/草稿列表、只读 Markdown 预�
 
 1. GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens
 2. Repository access 只选 `RXtc2026.github.io`
-3. Permissions：`Contents: Read and write`（P1 只需要读，写入是为 P2 准备）
+3. Permissions：`Contents: Read and write`
 4. 生成后把 `github_pat_...` 填进管理台登录框
 
 安全说明：

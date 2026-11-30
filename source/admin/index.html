@@ -74,7 +74,7 @@
         </div>
       </div>
       <div class="top-actions">
-        <span class="badge">P1 · 只读</span>
+        <span class="badge">P2 · 编辑</span>
         <span id="user-label" class="user-label"></span>
         <a class="ghost-btn" href="/" target="_blank" rel="noopener noreferrer">查看站点</a>
         <button id="logout-btn" class="ghost-btn" type="button">退出</button>
@@ -85,11 +85,14 @@
       <aside class="list-panel">
         <div class="panel-head">
           <h2>文章</h2>
-          <button id="refresh-btn" class="ghost-btn small" type="button">刷新</button>
+          <div class="panel-actions">
+            <button id="new-post-btn" class="ghost-btn small" type="button">新建</button>
+            <button id="refresh-btn" class="ghost-btn small" type="button">刷新</button>
+          </div>
         </div>
         <div id="list-status" class="status" aria-live="polite"></div>
         <div id="post-list" class="post-list"></div>
-        <div class="list-foot">P1 只读 · 编辑与发布将在 P2 加入</div>
+        <div class="list-foot">P2 编辑 · 图片上传将在 P3 加入</div>
       </aside>
 
       <section class="detail-panel">
@@ -100,7 +103,13 @@
               <h2 id="detail-title"></h2>
               <div id="detail-meta" class="meta"></div>
             </div>
-            <span id="detail-badge"></span>
+            <div class="detail-side">
+              <span id="detail-badge"></span>
+              <div class="detail-actions">
+                <button id="edit-post-btn" class="ghost-btn small" type="button">编辑</button>
+                <button id="delete-post-btn" class="ghost-btn small danger" type="button">删除</button>
+              </div>
+            </div>
           </div>
           <div id="detail-body" class="markdown-body"></div>
           <details class="detail-raw">
@@ -108,6 +117,71 @@
             <pre id="detail-raw"></pre>
           </details>
         </article>
+
+        <section id="editor" class="editor" hidden>
+          <div class="editor-head">
+            <div>
+              <h2 id="editor-title">新建文章</h2>
+              <p id="editor-hint" class="editor-hint"></p>
+            </div>
+            <div class="editor-actions">
+              <button id="editor-cancel" class="ghost-btn small" type="button">取消</button>
+              <button id="editor-save" class="primary-btn small" type="button">保存</button>
+            </div>
+          </div>
+
+          <p id="editor-error" class="editor-error" hidden></p>
+
+          <div class="editor-form">
+            <div class="field full">
+              <label for="field-title">标题</label>
+              <input id="field-title" type="text" maxlength="200" autocomplete="off" placeholder="文章标题">
+            </div>
+            <div class="field" id="slug-field">
+              <label for="field-slug">文件名（slug）</label>
+              <input id="field-slug" type="text" autocomplete="off" placeholder="留空则自动生成">
+            </div>
+            <div class="field">
+              <label for="field-date">日期</label>
+              <input id="field-date" type="datetime-local">
+            </div>
+            <div class="field">
+              <label for="field-categories">分类（逗号分隔）</label>
+              <input id="field-categories" type="text" placeholder="CTF">
+            </div>
+            <div class="field">
+              <label for="field-tags">标签（逗号分隔）</label>
+              <input id="field-tags" type="text" placeholder="Web, PHP">
+            </div>
+            <div class="field full">
+              <label for="field-description">摘要</label>
+              <input id="field-description" type="text" maxlength="300" placeholder="显示在首页卡片上的一句话">
+            </div>
+            <label class="checkbox-field">
+              <input id="field-mathjax" type="checkbox">
+              启用 MathJax 公式
+            </label>
+          </div>
+
+          <div class="editor-split">
+            <div class="editor-pane">
+              <div class="editor-toolbar" role="toolbar" aria-label="Markdown 工具栏">
+                <button type="button" data-md="bold" title="加粗">B</button>
+                <button type="button" data-md="italic" title="斜体"><em>I</em></button>
+                <button type="button" data-md="heading" title="标题">H2</button>
+                <button type="button" data-md="code" title="行内代码">&lt;/&gt;</button>
+                <button type="button" data-md="codeblock" title="代码块">{ }</button>
+                <button type="button" data-md="link" title="链接">链接</button>
+                <button type="button" data-md="quote" title="引用">&gt;</button>
+              </div>
+              <textarea id="field-body" spellcheck="false" placeholder="在这里写 Markdown…"></textarea>
+            </div>
+            <div class="editor-pane preview-pane">
+              <div class="preview-label">实时预览</div>
+              <div id="editor-preview" class="markdown-body"></div>
+            </div>
+          </div>
+        </section>
       </section>
     </main>
   </section>
