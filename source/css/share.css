@@ -1,0 +1,262 @@
+/* 站内分享栏（source/js/share.js） */
+
+.rxtc-share {
+  margin: 30px 0 14px;
+  padding: 16px 18px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+}
+
+.rxtc-share-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin-bottom: 12px;
+}
+
+.rxtc-share-title {
+  color: #1f2937;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rxtc-share-sub {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.rxtc-share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rxtc-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.rxtc-share-btn:hover {
+  border-color: #bae6fd;
+  background: #eef6ff;
+  color: #0369a1;
+}
+
+.rxtc-share-btn:focus-visible {
+  outline: 2px solid #0ea5e9;
+  outline-offset: 2px;
+}
+
+.rxtc-share-btn.is-primary {
+  border-color: #0ea5e9;
+  background: #0ea5e9;
+  color: #fff;
+}
+
+.rxtc-share-btn.is-primary:hover {
+  border-color: #0284c7;
+  background: #0284c7;
+  color: #fff;
+}
+
+/* 微信二维码弹窗 */
+
+.rxtc-share-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.rxtc-share-modal[hidden] {
+  display: none;
+}
+
+.rxtc-share-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.rxtc-share-dialog {
+  position: relative;
+  width: min(340px, 100%);
+  padding: 22px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3);
+  text-align: center;
+}
+
+.rxtc-share-dialog h3 {
+  margin: 0 0 14px;
+  color: #1f2937;
+  font-size: 16px;
+}
+
+.rxtc-share-qr {
+  display: grid;
+  place-items: center;
+  min-height: 200px;
+}
+
+.rxtc-share-qr svg {
+  display: block;
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+  padding: 8px;
+  border-radius: 10px;
+  background: #fff;
+  box-sizing: border-box;
+}
+
+.rxtc-share-qr p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.rxtc-share-hint {
+  margin: 10px 0 0;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.rxtc-share-copy {
+  margin-top: 12px;
+  padding: 7px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.rxtc-share-copy:hover {
+  border-color: #bae6fd;
+  background: #eef6ff;
+}
+
+.rxtc-share-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rxtc-share-close:hover {
+  background: #e2e8f0;
+}
+
+/* 提示 */
+
+.rxtc-share-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 10000;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+.rxtc-share-toast[hidden] {
+  display: none;
+}
+
+/* 暗色模式 */
+
+html[data-theme="dark"] .rxtc-share {
+  border-color: #334155;
+  background: #1e293b;
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .rxtc-share-title {
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .rxtc-share-sub,
+html[data-theme="dark"] .rxtc-share-hint,
+html[data-theme="dark"] .rxtc-share-qr p {
+  color: #94a3b8;
+}
+
+html[data-theme="dark"] .rxtc-share-btn,
+html[data-theme="dark"] .rxtc-share-copy {
+  border-color: #334155;
+  background: #0f172a;
+  color: #cbd5e1;
+}
+
+html[data-theme="dark"] .rxtc-share-btn:hover,
+html[data-theme="dark"] .rxtc-share-copy:hover {
+  border-color: #475569;
+  background: #334155;
+  color: #fff;
+}
+
+html[data-theme="dark"] .rxtc-share-btn.is-primary {
+  border-color: #0ea5e9;
+  background: #0ea5e9;
+  color: #fff;
+}
+
+html[data-theme="dark"] .rxtc-share-dialog {
+  background: #1e293b;
+}
+
+html[data-theme="dark"] .rxtc-share-dialog h3 {
+  color: #e2e8f0;
+}
+
+html[data-theme="dark"] .rxtc-share-close {
+  background: #334155;
+  color: #cbd5e1;
+}
+
+html[data-theme="dark"] .rxtc-share-close:hover {
+  background: #475569;
+}
+
+@media (max-width: 560px) {
+  .rxtc-share {
+    padding: 14px;
+  }
+
+  .rxtc-share-btn {
+    padding: 6px 12px;
+  }
+}

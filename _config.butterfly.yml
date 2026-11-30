@@ -243,3 +243,10 @@ CDN:
   internal_provider: local
   third_party_provider: jsdelivr
   version: true
+
+# 站内分享栏（本地 CSS/JS，微信二维码按需加载）
+inject:
+  head:
+    - '<link rel="stylesheet" href="/css/share.css">'
+  bottom:
+    - '<script src="/js/share.js" defer></script>'

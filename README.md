@@ -100,6 +100,18 @@ git push
 
 ---
 
+## 文章分享
+
+文章页底部有自建分享栏：复制链接、系统分享、微博、QQ、微信二维码、X。样式和逻辑都在本地：
+
+- `source/css/share.css`
+- `source/js/share.js`
+- `source/js/qrcode.js`（微信二维码，点击时才按需加载）
+
+不依赖第三方分享 SDK，也不会统计分享次数。微信桌面端用二维码，手机端建议用微信右上角分享。
+
+---
+
 ## 管理台（P3 · 封面与图片）
 
 地址：<https://rxtc2026.github.io/admin/>
