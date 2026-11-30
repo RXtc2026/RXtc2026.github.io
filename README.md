@@ -104,7 +104,9 @@ git push
 
 地址：<https://rxtc2026.github.io/admin/>
 
-P2 已实现：GitHub Token 登录、文章/草稿列表、Markdown 分栏编辑、实时预览、新建/编辑/保存/删除、未保存提醒，以及冲突和权限错误提示。图片上传在 P3 加入。
+P2 已实现：GitHub Token 登录、文章/草稿列表、Markdown 分栏编辑、实时预览、新建/编辑/保存/删除、导入本地 Markdown、未保存提醒，以及冲突和权限错误提示。图片上传在 P3 加入。
+
+导入支持 `.md` / `.markdown` / `.txt`：选择文件后自动解析 front-matter 并填入编辑器，检查后点保存即可。一次导入一篇；Word 文档需要先转成 Markdown。
 
 保存会直接提交到 `main`，触发 GitHub Actions 发布（通常 1 分钟后线上更新）。删除也会提交；需要找回时可以从 Git 历史恢复。
 

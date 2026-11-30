@@ -38,6 +38,8 @@
   const refreshBtn = $('refresh-btn');
   const logoutBtn = $('logout-btn');
   const newPostBtn = $('new-post-btn');
+  const importPostBtn = $('import-post-btn');
+  const importFileInput = $('import-file');
   const detailEmpty = $('detail-empty');
   const detail = $('detail');
   const detailTitle = $('detail-title');
@@ -683,7 +685,10 @@
 
     const raw = fieldSlug.value.trim();
     const slug = raw ? sanitizeSlug(raw) : '';
-    editorHint.textContent = '将保存到 ' + POSTS_DIR + '/' + (slug || '（自动生成文件名）') + '.md · 保存后自动提交到 GitHub';
+    const imported = state.editing.importedFrom
+      ? '从 ' + state.editing.importedFrom + ' 导入 · '
+      : '';
+    editorHint.textContent = imported + '将保存到 ' + POSTS_DIR + '/' + (slug || '（自动生成文件名）') + '.md · 保存后自动提交到 GitHub';
   }
 
   function renderEditorPreview() {
@@ -748,6 +753,107 @@
     updateEditorHint();
     renderEditorPreview();
     fieldTitle.focus();
+  }
+
+  async function readFileText(file) {
+    const buffer = await file.arrayBuffer();
+    let text = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
+
+    // 旧的中文 Markdown 可能是 GBK，出现替换字符时尝试按 GBK 再解一次
+    if (text.includes('\uFFFD')) {
+      try {
+        const gbk = new TextDecoder('gbk', { fatal: false }).decode(buffer);
+        if (gbk && !gbk.includes('\uFFFD')) text = gbk;
+      } catch (_) { /* 浏览器不支持 GBK */ }
+    }
+
+    return text.replace(/^\uFEFF/, '');
+  }
+
+  function uniqueSlug(base) {
+    let baseSlug = sanitizeSlug(base);
+    if (!baseSlug) baseSlug = makeTimestampSlug();
+
+    let candidate = baseSlug;
+    let index = 2;
+    while (state.posts.some((post) => (
+      post.path.toLowerCase() === (POSTS_DIR + '/' + candidate + '.md').toLowerCase()
+    ))) {
+      candidate = baseSlug + '-' + index;
+      index += 1;
+    }
+    return candidate;
+  }
+
+  async function handleImportFile(event) {
+    const input = event.target;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+
+    if (state.editing && !maybeDiscardEditor()) return;
+
+    let raw;
+    try {
+      raw = await readFileText(file);
+    } catch (error) {
+      toastMessage('读取文件失败：' + error.message, 'error');
+      return;
+    }
+
+    const parsed = parseFrontMatter(raw);
+    const data = { ...(parsed.data || {}) };
+    const wasDraft = data.published === false;
+    delete data.published;
+
+    const baseName = file.name.replace(/\.(md|markdown|txt)$/i, '').trim();
+    const title = String(data.title || baseName || '未命名文章');
+    const slug = uniqueSlug(baseName || title);
+    const writtenDate = rawDate(parsed.frontMatterText);
+    const dateText = writtenDate || formatDate(data.date);
+    const body = parsed.body;
+
+    closeEditorState();
+    state.editing = {
+      mode: 'new',
+      path: '',
+      name: '',
+      dir: POSTS_DIR,
+      sha: '',
+      draft: false,
+      data,
+      importedFrom: file.name
+    };
+    state.dirty = true;
+    state.currentPost = null;
+    state.activePath = '';
+    updateActiveRow();
+
+    editorTitle.textContent = '导入文章';
+    slugField.hidden = false;
+    fieldTitle.value = title;
+    fieldSlug.value = slug;
+    fieldDate.value = toDateTimeLocal(dateText);
+    fieldCategories.value = normalizeList(data.categories).join(', ');
+    fieldTags.value = normalizeList(data.tags).join(', ');
+    fieldDescription.value = typeof data.description === 'string' ? data.description : '';
+    fieldMathjax.checked = Boolean(data.mathjax);
+    fieldBody.value = body;
+    editorError.hidden = true;
+    editorSave.disabled = false;
+    editorSave.textContent = '保存';
+
+    showEditor();
+    updateEditorHint();
+    renderEditorPreview();
+    fieldTitle.focus();
+
+    let message = '已导入 ' + file.name + '，请检查后保存';
+    if (wasDraft) message += '；已移除 published: false，按正式文章处理';
+    if (/(!\[[^\]]*\]\((?!https?:|\/\/|\/)[^)]+\))/.test(body)) {
+      message += '；正文含本地图片，P3 才能上传';
+    }
+    toastMessage(message, wasDraft ? 'warn' : '');
   }
 
   function openEditPost(post) {
@@ -1015,6 +1121,11 @@
 
     refreshBtn.addEventListener('click', () => loadPosts());
     newPostBtn.addEventListener('click', openNewPost);
+    importPostBtn.addEventListener('click', () => {
+      importFileInput.value = '';
+      importFileInput.click();
+    });
+    importFileInput.addEventListener('change', handleImportFile);
     editPostBtn.addEventListener('click', () => {
       if (state.currentPost) openEditPost(state.currentPost);
     });

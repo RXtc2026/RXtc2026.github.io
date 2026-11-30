@@ -87,12 +87,13 @@
           <h2>文章</h2>
           <div class="panel-actions">
             <button id="new-post-btn" class="ghost-btn small" type="button">新建</button>
+            <button id="import-post-btn" class="ghost-btn small" type="button">导入</button>
             <button id="refresh-btn" class="ghost-btn small" type="button">刷新</button>
           </div>
         </div>
         <div id="list-status" class="status" aria-live="polite"></div>
         <div id="post-list" class="post-list"></div>
-        <div class="list-foot">P2 编辑 · 图片上传将在 P3 加入</div>
+        <div class="list-foot">P2 编辑 · 支持导入 .md · 图片上传将在 P3 加入</div>
       </aside>
 
       <section class="detail-panel">
@@ -184,6 +185,8 @@
         </section>
       </section>
     </main>
+
+    <input id="import-file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
   </section>
 
   <div id="toast" class="toast" hidden></div>

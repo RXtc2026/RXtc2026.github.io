@@ -508,6 +508,7 @@ input:disabled { opacity: 0.6; }
 
 .panel-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
