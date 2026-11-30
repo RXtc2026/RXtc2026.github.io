@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://raw.githubusercontent.com https://*.githubusercontent.com; connect-src 'self' https://api.github.com; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>管理台 | RXtc 的学习笔记</title>
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <!-- 登录 -->
+  <section id="login-view" class="login-view">
+    <div class="login-card">
+      <img class="login-avatar" src="/img/avatar.svg" alt="RXtc">
+      <h1>RXtc 管理台</h1>
+      <p class="login-sub">用 GitHub Token 连接仓库，只读浏览文章</p>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="token">Fine-grained Token</label>
+          <div class="token-row">
+            <input id="token" type="password" autocomplete="off" spellcheck="false"
+                   placeholder="github_pat_...">
+            <button type="button" id="toggle-token" class="ghost-btn" aria-pressed="false">显示</button>
+          </div>
+        </div>
+        <button type="submit" id="login-btn" class="primary-btn">连接 GitHub</button>
+        <p id="login-error" class="error" hidden></p>
+      </form>
+
+      <details class="help">
+        <summary>怎么创建 Token？</summary>
+        <ol>
+          <li>打开 GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens</li>
+          <li>Repository access 选择 <strong>Only select repositories</strong> → <code>RXtc2026.github.io</code></li>
+          <li>Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>（P2 保存需要写入）</li>
+          <li>设置过期时间，生成后复制 <code>github_pat_...</code></li>
+        </ol>
+        <p><a href="https://github.com/settings/tokens?type=beta" target="_blank" rel="noopener noreferrer">打开 GitHub Token 设置</a></p>
+      </details>
+
+      <div class="login-foot">
+        <span>Token 只保存在当前标签页的 sessionStorage</span>
+        <a href="/">返回博客</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 后台 -->
+  <section id="dashboard-view" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <img src="/img/avatar.svg" alt="">
+        <div>
+          <strong>RXtc 管理台</strong>
+          <span id="repo-label">RXtc2026.github.io</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span class="badge">P1 · 只读</span>
+        <span id="user-label" class="user-label"></span>
+        <a class="ghost-btn" href="/" target="_blank" rel="noopener noreferrer">查看站点</a>
+        <button id="logout-btn" class="ghost-btn" type="button">退出</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="list-panel">
+        <div class="panel-head">
+          <h2>文章</h2>
+          <button id="refresh-btn" class="ghost-btn small" type="button">刷新</button>
+        </div>
+        <div id="list-status" class="status" aria-live="polite"></div>
+        <div id="post-list" class="post-list"></div>
+        <div class="list-foot">P1 只读 · 编辑与发布将在 P2 加入</div>
+      </aside>
+
+      <section class="detail-panel">
+        <div id="detail-empty" class="empty">选择左侧文章查看内容</div>
+        <article id="detail" hidden>
+          <div class="detail-head">
+            <div>
+              <h2 id="detail-title"></h2>
+              <div id="detail-meta" class="meta"></div>
+            </div>
+            <span id="detail-badge"></span>
+          </div>
+          <div id="detail-body" class="markdown-body"></div>
+          <details class="detail-raw">
+            <summary>查看原始 Markdown</summary>
+            <pre id="detail-raw"></pre>
+          </details>
+        </article>
+      </section>
+    </main>
+  </section>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="lib/js-yaml.min.js"></script>
+  <script src="lib/marked.umd.js"></script>
+  <script src="lib/purify.min.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

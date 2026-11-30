@@ -100,6 +100,28 @@ git push
 
 ---
 
+## 管理台（P1 · 只读）
+
+地址：<https://rxtc2026.github.io/admin/>
+
+P1 已实现：GitHub Token 登录、文章/草稿列表、只读 Markdown 预览。编辑与发布在 P2 加入。
+
+首次使用：
+
+1. GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens
+2. Repository access 只选 `RXtc2026.github.io`
+3. Permissions：`Contents: Read and write`（P1 只需要读，写入是为 P2 准备）
+4. 生成后把 `github_pat_...` 填进管理台登录框
+
+安全说明：
+
+- Token 只保存在当前标签页的 `sessionStorage`，关闭标签页即失效
+- 不要把 Token 写进文件、提交到 Git 或发给别人
+- 管理台页面是公开的，但所有写操作都依赖 Token 授权
+- `source/admin/` 在 `_config.yml` 的 `skip_render` 中，Hexo 不渲染它
+
+---
+
 ## 首次部署需要做的仓库设置
 
 这个仓库按「个人主页站点」配置，仓库名必须是 `RXtc2026.github.io`：
@@ -127,6 +149,7 @@ git push
 │   ├── categories/                # 分类页
 │   ├── tags/                      # 标签页
 │   ├── img/                       # 站点图片（SVG）
+│   ├── admin/                     # 管理台（skip_render，原样部署）
 │   └── demo/                      # 练习作品（原样部署，不做渲染）
 ├── scaffolds/                     # 新建文章/页面的模板
 ├── materials/                     # 学习素材，不参与部署
