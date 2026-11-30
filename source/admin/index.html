@@ -30,6 +30,9 @@
           <h2>RXtc 管理台</h2>
 
           <form id="login-form" novalidate>
+            <button id="oauth-login-btn" class="oauth-btn" type="button">使用 GitHub 登录</button>
+            <p class="oauth-divider">或使用 Personal Access Token</p>
+
             <div class="inputBox token-box">
               <input id="token" type="password" autocomplete="off" spellcheck="false"
                      placeholder="github_pat_...">
@@ -54,7 +57,7 @@
             </details>
 
             <p class="login-note">
-              <span>Token 只保存在当前标签页的 sessionStorage</span>
+              <span>登录凭证只保存在当前标签页的 sessionStorage</span>
               <a href="/">返回博客</a>
             </p>
           </form>
@@ -234,6 +237,7 @@
   <script src="lib/js-yaml.min.js"></script>
   <script src="lib/marked.umd.js"></script>
   <script src="lib/purify.min.js"></script>
+  <script src="oauth-config.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

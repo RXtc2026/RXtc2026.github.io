@@ -7,7 +7,9 @@
   const POSTS_DIR = 'source/_posts';
   const DRAFTS_DIR = 'source/_drafts';
   const TOKEN_KEY = 'rxtc_admin_token';
+  const OAUTH_STATE_KEY = 'rxtc_oauth_state';
   const API = 'https://api.github.com';
+  const oauthConfig = window.ADMIN_OAUTH || {};
 
   const state = {
     token: '',
@@ -35,6 +37,7 @@
   const tokenInput = $('token');
   const toggleTokenBtn = $('toggle-token');
   const loginBtn = $('login-btn');
+  const oauthBtn = $('oauth-login-btn');
   const loginError = $('login-error');
   const userLabel = $('user-label');
   const listStatus = $('list-status');
@@ -86,6 +89,7 @@
   const toast = $('toast');
 
   let previewTimer = 0;
+  let oauthPending = null;
 
   // ---------- 存储 ----------
 
@@ -438,13 +442,129 @@
     return { user, repo };
   }
 
+  // ---------- OAuth 登录 ----------
+
+  function isAllowedUser(user) {
+    if (!user) return false;
+    const allowed = String(oauthConfig.allowedUserId || '299072149');
+    return String(user.id) === allowed;
+  }
+
+  function oauthConfigured() {
+    return Boolean(String(oauthConfig.workerUrl || '').trim());
+  }
+
+  function oauthWorkerOrigin() {
+    try { return new URL(String(oauthConfig.workerUrl)).origin; } catch (_) { return ''; }
+  }
+
+  function updateOAuthUI() {
+    const configured = oauthConfigured();
+    oauthBtn.textContent = configured ? '使用 GitHub 登录' : 'GitHub 登录（未配置）';
+    oauthBtn.disabled = !configured || loginBtn.disabled;
+  }
+
+  function handleOAuthLogin() {
+    if (loginBtn.disabled) return;
+    if (!oauthConfigured()) {
+      showError('OAuth 未配置：请先部署 oauth-worker 并填写 oauth-config.js。');
+      return;
+    }
+    if (oauthPending) return;
+
+    const workerUrl = String(oauthConfig.workerUrl).trim().replace(/\/+$/, '');
+    const stateValue = (window.crypto && window.crypto.randomUUID)
+      ? window.crypto.randomUUID()
+      : Date.now().toString(36) + Math.random().toString(36).slice(2);
+
+    try { sessionStorage.setItem(OAUTH_STATE_KEY, stateValue); } catch (_) {}
+
+    const loginUrl = workerUrl + '/auth?origin=' + encodeURIComponent(location.origin)
+      + '&state=' + encodeURIComponent(stateValue);
+    const popup = window.open(loginUrl, 'rxtc-oauth', 'width=520,height=680');
+
+    if (!popup) {
+      try { sessionStorage.removeItem(OAUTH_STATE_KEY); } catch (_) {}
+      showError('登录窗口被浏览器拦截了，请允许本站弹窗后重试。');
+      return;
+    }
+
+    showError('');
+    setLoginBusy(true, '等待 GitHub 授权…');
+    oauthPending = { popup, state: stateValue, handled: false, timer: 0 };
+
+    const timer = window.setInterval(() => {
+      if (!oauthPending) return;
+      if (oauthPending.popup.closed && !oauthPending.handled) {
+        window.clearInterval(timer);
+        window.setTimeout(() => {
+          if (!oauthPending || oauthPending.handled) return;
+          oauthPending = null;
+          try { sessionStorage.removeItem(OAUTH_STATE_KEY); } catch (_) {}
+          setLoginBusy(false);
+          showError('GitHub 登录窗口已关闭，未完成授权。');
+        }, 800);
+      }
+    }, 600);
+    oauthPending.timer = timer;
+  }
+
+  async function completeOAuthLogin(token) {
+    showError('');
+    setLoginBusy(true, '正在验证…');
+    state.token = token;
+
+    try {
+      const { user, repo } = await connect();
+      if (!isAllowedUser(user)) {
+        state.token = '';
+        clearSavedToken();
+        showError('这个 GitHub 账号不在管理台白名单里。');
+        return;
+      }
+      saveToken(token);
+      enterDashboard(user, repo);
+    } catch (error) {
+      state.token = '';
+      clearSavedToken();
+      showError(errorText(error));
+    } finally {
+      setLoginBusy(false);
+    }
+  }
+
+  async function handleOAuthMessage(event) {
+    const workerOrigin = oauthWorkerOrigin();
+    if (!workerOrigin || event.origin !== workerOrigin) return;
+
+    const data = event.data || {};
+    if (data.type !== 'rxtc-oauth' || typeof data.token !== 'string') return;
+
+    let expected = '';
+    try { expected = sessionStorage.getItem(OAUTH_STATE_KEY) || ''; } catch (_) {}
+    if (!expected && oauthPending) expected = oauthPending.state;
+    if (!expected || data.state !== expected) return;
+
+    if (oauthPending) {
+      oauthPending.handled = true;
+      window.clearInterval(oauthPending.timer);
+      try { oauthPending.popup.close(); } catch (_) {}
+      oauthPending = null;
+    }
+    try { sessionStorage.removeItem(OAUTH_STATE_KEY); } catch (_) {}
+
+    await completeOAuthLogin(data.token);
+  }
+
   // ---------- 登录 / 退出 ----------
 
   function setLoginBusy(busy, label) {
     loginBtn.disabled = busy;
     tokenInput.disabled = busy;
     toggleTokenBtn.disabled = busy;
+    oauthBtn.disabled = busy || !oauthConfigured();
     loginBtn.textContent = busy ? (label || '正在验证…') : '连接 GitHub';
+    if (!busy) updateOAuthUI();
   }
 
   function showLogin(message = '') {
@@ -472,6 +592,12 @@
     state.activePath = '';
     state.currentPost = null;
     clearSavedToken();
+    if (oauthPending) {
+      window.clearInterval(oauthPending.timer);
+      try { oauthPending.popup.close(); } catch (_) {}
+      oauthPending = null;
+    }
+    try { sessionStorage.removeItem(OAUTH_STATE_KEY); } catch (_) {}
     resetEditorState();
     resetDetail();
     closeAvatarModal();
@@ -484,6 +610,7 @@
     listStatus.textContent = '';
     listStatus.classList.remove('is-error');
     tokenInput.value = '';
+    updateOAuthUI();
     showLogin(message);
   }
 
@@ -503,6 +630,12 @@
 
     try {
       const { user, repo } = await connect();
+      if (!isAllowedUser(user)) {
+        state.token = '';
+        clearSavedToken();
+        showError('这个 GitHub 账号不在管理台白名单里。');
+        return;
+      }
       saveToken(token);
       tokenInput.value = '';
       enterDashboard(user, repo);
@@ -1698,6 +1831,8 @@
 
   function bindEvents() {
     loginForm.addEventListener('submit', handleLogin);
+    oauthBtn.addEventListener('click', handleOAuthLogin);
+    window.addEventListener('message', handleOAuthMessage);
 
     toggleTokenBtn.addEventListener('click', () => {
       const visible = tokenInput.type === 'text';
@@ -1785,6 +1920,7 @@
 
   async function init() {
     bindEvents();
+    updateOAuthUI();
 
     const saved = getSavedToken();
     if (!saved) {
@@ -1797,6 +1933,12 @@
 
     try {
       const { user, repo } = await connect();
+      if (!isAllowedUser(user)) {
+        state.token = '';
+        clearSavedToken();
+        showLogin('这个 GitHub 账号不在管理台白名单里。');
+        return;
+      }
       enterDashboard(user, repo);
     } catch (error) {
       state.token = '';

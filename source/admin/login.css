@@ -229,6 +229,37 @@
 #login-view .submit-btn:active { transform: translateY(1px); }
 #login-view .submit-btn:disabled { opacity: 0.65; cursor: progress; }
 
+#login-view .oauth-btn {
+  width: 100%;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 35px;
+  background: #111827;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+  transition: transform 0.1s, background 0.15s;
+}
+
+#login-view .oauth-btn:hover { background: #1f2937; }
+#login-view .oauth-btn:active { transform: translateY(1px); }
+#login-view .oauth-btn:disabled {
+  background: rgba(17, 24, 39, 0.55);
+  color: rgba(255, 255, 255, 0.85);
+  cursor: not-allowed;
+}
+
+#login-view .oauth-divider {
+  margin: 14px 0 4px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12px;
+  text-align: center;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+}
+
 #login-view .error {
   margin: 12px 2px 0;
   padding: 8px 12px;

@@ -1,0 +1,7 @@
+name = "rxtc-admin-oauth"
+main = "worker.js"
+compatibility_date = "2026-11-30"
+
+[vars]
+ALLOWED_GITHUB_ID = "299072149"
+ALLOWED_ORIGINS = "https://rxtc2026.github.io,http://localhost:4000"
