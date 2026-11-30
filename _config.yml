@@ -51,6 +51,12 @@ highlight:
   wrap: true
   hljs: false
 
+# 让 Markdown 里的相对图片路径解析到文章自己的资源文件夹
+# 例如 ![](image.png) → /posts/文章标题/image.png
+marked:
+  prependRoot: true
+  postAsset: true
+
 # Home page setting
 index_generator:
   path: ''
