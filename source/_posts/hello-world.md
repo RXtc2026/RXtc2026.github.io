@@ -1,8 +1,13 @@
 ---
 title: 你好，世界：这个博客是怎么搭起来的
 date: 2026-11-30 14:00:00
-categories: 建站记录
-tags: [Hexo, Butterfly, GitHub Pages, GitHub Actions]
+categories:
+  - 建站记录
+tags:
+  - Hexo
+  - Butterfly
+  - GitHub Pages
+  - GitHub Actions
 description: 从零搭好一个 Hexo 博客，并搞清楚它到底是怎么发布到互联网上的。
 ---
 
@@ -104,5 +109,3 @@ git push                    # 推送后自动发布
 - 用模板写第一篇真正的 CTF 题解
 - 需要时接上 giscus 评论（基于 GitHub Discussions，免费）
 - 以后如果买了域名，在 Pages 里绑定即可
-
-> 这篇是示例文章，你可以直接改写成自己的建站记录。
