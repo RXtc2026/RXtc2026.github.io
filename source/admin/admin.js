@@ -20,7 +20,9 @@
     toastTimer: 0,
     editing: null,
     dirty: false,
-    saving: false
+    saving: false,
+    uploadingCover: false,
+    uploadingImage: false
   };
 
   const $ = (id) => document.getElementById(id);
@@ -65,6 +67,14 @@
   const fieldMathjax = $('field-mathjax');
   const fieldBody = $('field-body');
   const editorPreview = $('editor-preview');
+  const coverPreview = $('cover-preview');
+  const coverUploadBtn = $('cover-upload-btn');
+  const coverGalleryBtn = $('cover-gallery-btn');
+  const coverClearBtn = $('cover-clear-btn');
+  const coverFile = $('cover-file');
+  const coverUrl = $('cover-url');
+  const coverGallery = $('cover-gallery');
+  const bodyImageFile = $('body-image-file');
   const toast = $('toast');
 
   let previewTimer = 0;
@@ -198,6 +208,146 @@
     const pad = (n) => String(n).padStart(2, '0');
     return 'post-' + date.getFullYear() + pad(date.getMonth() + 1) + pad(date.getDate())
       + '-' + pad(date.getHours()) + pad(date.getMinutes()) + pad(date.getSeconds());
+  }
+
+  function safeFileName(name) {
+    return String(name || 'image')
+      .replace(/\\/g, '/')
+      .split('/')
+      .pop()
+      .replace(/[\\/:*?"<>|#%{}^~\[\]`\s]+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^[-.]+|[-.]+$/g, '') || 'image';
+  }
+
+  function extFromMime(type) {
+    const map = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+      'image/gif': 'gif',
+      'image/svg+xml': 'svg'
+    };
+    return map[type] || '';
+  }
+
+  function extFromFile(file) {
+    const byType = extFromMime(file.type);
+    if (byType) return byType;
+    const match = String(file.name || '').match(/\.([a-z0-9]+)$/i);
+    return match ? match[1].toLowerCase() : 'bin';
+  }
+
+  function loadImage(url) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('图片解码失败'));
+      image.src = url;
+    });
+  }
+
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise((resolve) => {
+      canvas.toBlob((blob) => resolve(blob), type, quality);
+    });
+  }
+
+  async function prepareImage(file, maxWidth) {
+    const originalExt = extFromFile(file);
+
+    if (file.type === 'image/svg+xml' || file.type === 'image/gif' || file.size < 300 * 1024) {
+      return { blob: file, ext: originalExt, baseName: file.name };
+    }
+
+    const url = URL.createObjectURL(file);
+    try {
+      const image = await loadImage(url);
+      let width = image.naturalWidth || image.width;
+      let height = image.naturalHeight || image.height;
+      if (!width || !height) return { blob: file, ext: originalExt, baseName: file.name };
+
+      if (width > maxWidth) {
+        height = Math.round(height * (maxWidth / width));
+        width = maxWidth;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d');
+      if (!context) return { blob: file, ext: originalExt, baseName: file.name };
+      context.drawImage(image, 0, 0, width, height);
+
+      let blob = await canvasToBlob(canvas, 'image/webp', 0.85);
+      let ext = 'webp';
+      if (!blob || blob.type !== 'image/webp') {
+        blob = await canvasToBlob(canvas, 'image/jpeg', 0.85);
+        ext = 'jpg';
+      }
+      if (!blob) return { blob: file, ext: originalExt, baseName: file.name };
+
+      return { blob, ext, baseName: file.name };
+    } catch (_) {
+      return { blob: file, ext: originalExt, baseName: file.name };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function blobToBase64(blob) {
+    const buffer = await blob.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  function currentEditorSlug() {
+    if (!state.editing) return '';
+    if (state.editing.mode === 'edit') return state.editing.name;
+    return sanitizeSlug(fieldSlug.value);
+  }
+
+  function rawUrlFor(repoPath) {
+    return 'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/' + BRANCH + '/' + encodePath(repoPath);
+  }
+
+  async function uploadImage(file, kind) {
+    const isImage = (file.type && file.type.startsWith('image/'))
+      || /\.(jpe?g|png|webp|gif|svg)$/i.test(file.name || '');
+    if (!isImage) throw new Error('请选择图片文件');
+    if (file.size > 10 * 1024 * 1024) throw new Error('图片超过 10MB');
+
+    const prepared = await prepareImage(file, kind === 'cover' ? 1600 : 1400);
+    const slug = currentEditorSlug() || 'draft';
+    const folder = kind === 'cover' ? 'source/images/covers' : 'source/images/posts/' + slug;
+    const stamp = Date.now();
+    const safeBase = safeFileName(prepared.baseName).replace(/\.[^.]+$/, '') || 'image';
+    const filename = kind === 'cover'
+      ? 'cover-' + stamp + '.' + prepared.ext
+      : stamp + '-' + safeBase + '.' + prepared.ext;
+    const repoPath = folder + '/' + filename;
+    const content = await blobToBase64(prepared.blob);
+
+    await api('/repos/' + OWNER + '/' + REPO + '/contents/' + encodePath(repoPath), {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: 'image: ' + filename,
+        content,
+        branch: BRANCH
+      })
+    });
+
+    return {
+      repoPath,
+      sitePath: '/' + repoPath.replace(/^source\//, ''),
+      rawUrl: rawUrlFor(repoPath),
+      filename
+    };
   }
 
   function showError(message) {
@@ -644,10 +794,17 @@
     state.editing = null;
     state.dirty = false;
     state.saving = false;
+    state.uploadingCover = false;
+    state.uploadingImage = false;
     editor.hidden = true;
     editorError.hidden = true;
     editorSave.disabled = false;
     editorSave.textContent = '保存';
+    coverUploadBtn.disabled = false;
+    coverUploadBtn.textContent = '上传封面';
+    coverGallery.hidden = true;
+    coverPreview.textContent = '';
+    coverUrl.value = '';
   }
 
   function closeEditorState() {
@@ -657,6 +814,9 @@
     editorError.hidden = true;
     editorSave.disabled = false;
     editorSave.textContent = '保存';
+    coverGallery.hidden = true;
+    coverPreview.textContent = '';
+    coverUrl.value = '';
   }
 
   function showEditor() {
@@ -715,6 +875,187 @@
   function markDirty() {
     if (!state.editing) return;
     state.dirty = true;
+    if (!editorError.hidden) editorError.hidden = true;
+  }
+
+  function coverPreviewSrc(cover) {
+    if (!cover) return '';
+    if (/^(https?:)?\/\//i.test(cover) || cover.startsWith('data:')) return cover;
+
+    let path = cover;
+    if (path.startsWith('/')) path = 'source' + path;
+    else path = 'source/' + path;
+    return rawUrlFor(path);
+  }
+
+  function updateCoverPreview() {
+    if (!state.editing) {
+      coverPreview.textContent = '';
+      coverPreview.classList.add('is-empty');
+      return;
+    }
+
+    const cover = state.editing.cover || '';
+    coverPreview.textContent = '';
+    coverPreview.classList.toggle('is-empty', !cover);
+
+    if (!cover) {
+      const span = document.createElement('span');
+      span.textContent = '未选择 · 使用默认封面';
+      coverPreview.appendChild(span);
+      coverUrl.value = '';
+      return;
+    }
+
+    coverUrl.value = cover;
+    const image = document.createElement('img');
+    image.alt = '封面预览';
+    image.src = coverPreviewSrc(cover);
+    image.onerror = () => {
+      coverPreview.textContent = '封面加载失败';
+      coverPreview.classList.add('is-empty');
+    };
+    coverPreview.appendChild(image);
+  }
+
+  function updateGallerySelection() {
+    const current = state.editing ? state.editing.cover : '';
+    coverGallery.querySelectorAll('.cover-thumb').forEach((button) => {
+      button.classList.toggle('is-selected', button.dataset.cover === current);
+    });
+  }
+
+  function setCover(cover) {
+    if (!state.editing) return;
+    const next = String(cover || '').trim();
+    const changed = next !== (state.editing.cover || '');
+    state.editing.cover = next;
+    if (changed) markDirty();
+    updateCoverPreview();
+    updateGallerySelection();
+  }
+
+  async function listCoverImages() {
+    const dirs = ['source/images/covers', 'source/images'];
+    const results = [];
+    const seen = new Set();
+
+    for (const dir of dirs) {
+      try {
+        const entries = await api('/repos/' + OWNER + '/' + REPO + '/contents/' + encodePath(dir) + '?ref=' + BRANCH);
+        if (!Array.isArray(entries)) continue;
+        entries.forEach((entry) => {
+          if (entry.type !== 'file') return;
+          if (!/\.(jpe?g|png|webp|gif|svg)$/i.test(entry.name)) return;
+          if (seen.has(entry.path)) return;
+          seen.add(entry.path);
+          results.push(entry);
+        });
+      } catch (error) {
+        if (error.status !== 404) throw error;
+      }
+    }
+
+    results.sort((a, b) => b.name.localeCompare(a.name));
+    return results.slice(0, 60);
+  }
+
+  async function toggleCoverGallery() {
+    if (!coverGallery.hidden) {
+      coverGallery.hidden = true;
+      return;
+    }
+
+    coverGallery.hidden = false;
+    coverGallery.textContent = '正在加载图库…';
+
+    try {
+      const entries = await listCoverImages();
+      coverGallery.textContent = '';
+
+      if (!entries.length) {
+        const empty = document.createElement('div');
+        empty.className = 'cover-gallery-empty';
+        empty.textContent = '还没有上传过封面，先用「上传封面」吧。';
+        coverGallery.appendChild(empty);
+        return;
+      }
+
+      entries.forEach((entry) => {
+        const sitePath = '/' + entry.path.replace(/^source\//, '');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'cover-thumb' + (
+          state.editing && state.editing.cover === sitePath ? ' is-selected' : ''
+        );
+        button.dataset.cover = sitePath;
+        button.title = entry.name;
+
+        const image = document.createElement('img');
+        image.loading = 'lazy';
+        image.src = rawUrlFor(entry.path);
+        image.alt = entry.name;
+
+        const label = document.createElement('span');
+        label.textContent = entry.name;
+
+        button.appendChild(image);
+        button.appendChild(label);
+        button.addEventListener('click', () => {
+          setCover(sitePath);
+          coverGallery.hidden = true;
+        });
+        coverGallery.appendChild(button);
+      });
+    } catch (error) {
+      coverGallery.textContent = writeErrorText(error);
+    }
+  }
+
+  async function handleCoverFile(event) {
+    const input = event.target;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file || !state.editing || state.uploadingCover) return;
+
+    const editing = state.editing;
+    state.uploadingCover = true;
+    coverUploadBtn.disabled = true;
+    coverUploadBtn.textContent = '上传中…';
+
+    try {
+      const result = await uploadImage(file, 'cover');
+      if (state.editing !== editing) return;
+      setCover(result.sitePath);
+      toastMessage('封面已上传，保存文章后生效');
+    } catch (error) {
+      if (error.status === 401) {
+        logout('登录已失效，请重新输入 Token。');
+        return;
+      }
+      toastMessage(writeErrorText(error), 'error');
+    } finally {
+      state.uploadingCover = false;
+      coverUploadBtn.disabled = false;
+      coverUploadBtn.textContent = '上传封面';
+    }
+  }
+
+  function applyCoverUrl() {
+    if (!state.editing) return;
+    const value = coverUrl.value.trim();
+
+    if (!value) {
+      setCover('');
+      return;
+    }
+    if (!/^(https:)?\/\//i.test(value) && !value.startsWith('/')) {
+      toastMessage('封面地址需要以 / 开头，或是 https URL。', 'warn');
+      return;
+    }
+
+    setCover(value);
+    toastMessage('封面地址已应用');
   }
 
   function openNewPost() {
@@ -728,7 +1069,8 @@
       dir: POSTS_DIR,
       sha: '',
       draft: false,
-      data: {}
+      data: {},
+      cover: ''
     };
     state.dirty = false;
     state.currentPost = null;
@@ -748,6 +1090,8 @@
     editorError.hidden = true;
     editorSave.disabled = false;
     editorSave.textContent = '保存';
+    coverGallery.hidden = true;
+    updateCoverPreview();
 
     showEditor();
     updateEditorHint();
@@ -822,7 +1166,8 @@
       sha: '',
       draft: false,
       data,
-      importedFrom: file.name
+      importedFrom: file.name,
+      cover: typeof data.cover === 'string' ? data.cover : ''
     };
     state.dirty = true;
     state.currentPost = null;
@@ -842,6 +1187,8 @@
     editorError.hidden = true;
     editorSave.disabled = false;
     editorSave.textContent = '保存';
+    coverGallery.hidden = true;
+    updateCoverPreview();
 
     showEditor();
     updateEditorHint();
@@ -868,7 +1215,8 @@
       dir: post.dir,
       sha: post.sha,
       draft: post.draft,
-      data: post.data || {}
+      data: post.data || {},
+      cover: post.data && typeof post.data.cover === 'string' ? post.data.cover : ''
     };
     state.dirty = false;
     state.activePath = post.path;
@@ -888,6 +1236,8 @@
     editorError.hidden = true;
     editorSave.disabled = false;
     editorSave.textContent = '保存';
+    coverGallery.hidden = true;
+    updateCoverPreview();
 
     showEditor();
     updateEditorHint();
@@ -955,6 +1305,10 @@
     if (mathjax) data.mathjax = true;
     else delete data.mathjax;
 
+    const cover = state.editing.cover ? String(state.editing.cover).trim() : '';
+    if (cover) data.cover = cover;
+    else delete data.cover;
+
     let yamlText = window.jsyaml.dump(data, {
       lineWidth: -1,
       noRefs: true,
@@ -978,6 +1332,10 @@
 
   async function saveEditor() {
     if (state.saving || !state.editing) return;
+    if (state.uploadingCover || state.uploadingImage) {
+      toastMessage('图片还在上传，请稍等。');
+      return;
+    }
 
     editorError.hidden = true;
     let payload;
@@ -1062,6 +1420,47 @@
     }
   }
 
+  function insertAtCursor(text) {
+    if (!state.editing) return;
+
+    const start = fieldBody.selectionStart;
+    const end = fieldBody.selectionEnd;
+    fieldBody.value = fieldBody.value.slice(0, start) + text + fieldBody.value.slice(end);
+    fieldBody.focus();
+    const position = start + text.length;
+    fieldBody.selectionStart = position;
+    fieldBody.selectionEnd = position;
+    fieldBody.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  async function handleBodyImageFile(event) {
+    const input = event.target;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file || !state.editing || state.uploadingImage) return;
+
+    const editing = state.editing;
+    state.uploadingImage = true;
+    toastMessage('正在上传图片…');
+
+    try {
+      const result = await uploadImage(file, 'body');
+      if (state.editing !== editing) return;
+
+      const alt = safeFileName(file.name).replace(/\.[^.]+$/, '') || '图片';
+      insertAtCursor('![' + alt + '](' + result.sitePath + ')\n');
+      toastMessage('图片已上传并插入');
+    } catch (error) {
+      if (error.status === 401) {
+        logout('登录已失效，请重新输入 Token。');
+        return;
+      }
+      toastMessage(writeErrorText(error), 'error');
+    } finally {
+      state.uploadingImage = false;
+    }
+  }
+
   function insertMarkdown(kind) {
     if (!state.editing) return;
 
@@ -1133,6 +1532,21 @@
     editorSave.addEventListener('click', saveEditor);
     editorCancel.addEventListener('click', cancelEditor);
 
+    coverUploadBtn.addEventListener('click', () => {
+      coverFile.value = '';
+      coverFile.click();
+    });
+    coverFile.addEventListener('change', handleCoverFile);
+    coverGalleryBtn.addEventListener('click', toggleCoverGallery);
+    coverClearBtn.addEventListener('click', () => setCover(''));
+    coverUrl.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      applyCoverUrl();
+    });
+    coverUrl.addEventListener('blur', applyCoverUrl);
+    bodyImageFile.addEventListener('change', handleBodyImageFile);
+
     [fieldTitle, fieldSlug, fieldDate, fieldCategories, fieldTags, fieldDescription].forEach((field) => {
       field.addEventListener('input', markDirty);
     });
@@ -1144,7 +1558,14 @@
     });
 
     document.querySelectorAll('.editor-toolbar button[data-md]').forEach((button) => {
-      button.addEventListener('click', () => insertMarkdown(button.dataset.md));
+      button.addEventListener('click', () => {
+        if (button.dataset.md === 'image') {
+          bodyImageFile.value = '';
+          bodyImageFile.click();
+          return;
+        }
+        insertMarkdown(button.dataset.md);
+      });
     });
 
     logoutBtn.addEventListener('click', () => {

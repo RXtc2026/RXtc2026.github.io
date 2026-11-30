@@ -100,11 +100,13 @@ git push
 
 ---
 
-## 管理台（P2 · 编辑）
+## 管理台（P3 · 封面与图片）
 
 地址：<https://rxtc2026.github.io/admin/>
 
-P2 已实现：GitHub Token 登录、文章/草稿列表、Markdown 分栏编辑、实时预览、新建/编辑/保存/删除、导入本地 Markdown、未保存提醒，以及冲突和权限错误提示。图片上传在 P3 加入。
+P3 已实现：GitHub Token 登录、文章/草稿列表、Markdown 分栏编辑、实时预览、新建/编辑/保存/删除、导入本地 Markdown、封面选择（上传 / 图库 / URL / 使用默认）和正文图片上传，以及未保存提醒、冲突和权限错误提示。
+
+封面会写入 front-matter 的 `cover`，显示在首页文章卡片上；不选则使用 `_config.butterfly.yml` 里的默认封面。正文图片会插入 Markdown，并上传到 `source/images/posts/<slug>/`；封面图片上传到 `source/images/covers/`。每次上传会单独提交一次，超过 10MB 的图片会被拒绝，大图会自动压缩。
 
 导入支持 `.md` / `.markdown` / `.txt`：选择文件后自动解析 front-matter 并填入编辑器，检查后点保存即可。一次导入一篇；Word 文档需要先转成 Markdown。
 
