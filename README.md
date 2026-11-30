@@ -110,6 +110,8 @@ P3 已实现：GitHub Token 登录、文章/草稿列表、Markdown 分栏编辑
 
 导入支持 `.md` / `.markdown` / `.txt`：选择文件后自动解析 front-matter 并填入编辑器，检查后点保存即可。一次导入一篇；Word 文档需要先转成 Markdown。
 
+注意：导入只处理文字，**不会自动上传文中引用的本地图片**（例如 `E:\截图\xxx.png` 或 `image.png`）。请在编辑器里把光标放到原位置，用工具栏「图片」重新插入。
+
 保存会直接提交到 `main`，触发 GitHub Actions 发布（通常 1 分钟后线上更新）。删除也会提交；需要找回时可以从 Git 历史恢复。
 
 登录界面复用了 `source/demo/login/` 的原版视觉（渐变、模糊色块、漂浮方块、动漫图），只把用户名/密码换成了 Token 输入；壁纸压缩后放在 `source/admin/img/`，避免一次加载 5MB 原图。

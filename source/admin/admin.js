@@ -848,7 +848,10 @@
     const imported = state.editing.importedFrom
       ? '从 ' + state.editing.importedFrom + ' 导入 · '
       : '';
-    editorHint.textContent = imported + '将保存到 ' + POSTS_DIR + '/' + (slug || '（自动生成文件名）') + '.md · 保存后自动提交到 GitHub';
+    const localWarning = state.editing.localImages
+      ? ' · 文中含本地图片，请用工具栏「图片」重新插入'
+      : '';
+    editorHint.textContent = imported + '将保存到 ' + POSTS_DIR + '/' + (slug || '（自动生成文件名）') + '.md · 保存后自动提交到 GitHub' + localWarning;
   }
 
   function renderEditorPreview() {
@@ -1156,6 +1159,8 @@
     const writtenDate = rawDate(parsed.frontMatterText);
     const dateText = writtenDate || formatDate(data.date);
     const body = parsed.body;
+    const localImagePattern = /!\[[^\]]*\]\((?!https?:|\/\/|\/)[^)]+\.(?:png|jpe?g|gif|webp|svg)(?:\?[^)]*)?\)/i;
+    const hasLocalImages = localImagePattern.test(body);
 
     closeEditorState();
     state.editing = {
@@ -1167,7 +1172,8 @@
       draft: false,
       data,
       importedFrom: file.name,
-      cover: typeof data.cover === 'string' ? data.cover : ''
+      cover: typeof data.cover === 'string' ? data.cover : '',
+      localImages: hasLocalImages
     };
     state.dirty = true;
     state.currentPost = null;
@@ -1197,10 +1203,10 @@
 
     let message = '已导入 ' + file.name + '，请检查后保存';
     if (wasDraft) message += '；已移除 published: false，按正式文章处理';
-    if (/(!\[[^\]]*\]\((?!https?:|\/\/|\/)[^)]+\))/.test(body)) {
-      message += '；正文含本地图片，P3 才能上传';
+    if (hasLocalImages) {
+      message += '；文中含本地图片，导入不会上传，请用工具栏「图片」重新插入';
     }
-    toastMessage(message, wasDraft ? 'warn' : '');
+    toastMessage(message, (wasDraft || hasLocalImages) ? 'warn' : '');
   }
 
   function openEditPost(post) {
