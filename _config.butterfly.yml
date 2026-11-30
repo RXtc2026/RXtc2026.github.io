@@ -1,0 +1,245 @@
+# ============================================================
+# Butterfly 主题配置
+# 这里只写需要覆盖的项，没写的会自动使用主题默认值
+# 完整配置参考：node_modules/hexo-theme-butterfly/_config.yml
+# 官方文档：https://butterfly.js.org/
+# ============================================================
+
+# ---------- 导航栏 ----------
+nav:
+  logo:
+  display_title: true
+  display_post_title: true
+  fixed: true
+
+menu:
+  首页: / || fas fa-home
+  分类: /categories/ || fas fa-folder-open
+  标签: /tags/ || fas fa-tags
+  归档: /archives/ || fas fa-archive
+  作品||fas fa-code:
+    登录页 Demo: /demo/login/ || fas fa-sign-in-alt
+    表格练习: /demo/table/ || fas fa-table
+  关于: /about/ || fas fa-user
+
+# ---------- 代码块 ----------
+code_blocks:
+  theme: light
+  macStyle: false
+  height_limit: false
+  word_wrap: true
+  copy: true
+  language: true
+  shrink: false
+  fullpage: false
+
+# ---------- 社交与头像 ----------
+social:
+  fab fa-github: https://github.com/RXtc2026 || GitHub || '#24292e'
+
+favicon: /img/favicon.svg
+
+avatar:
+  img: /img/avatar.svg
+  effect: true
+
+# ---------- 顶部横幅 ----------
+disable_top_img: false
+default_top_img: /img/banner.svg
+index_img: /img/banner.svg
+index_site_info_top: 35%
+index_top_img_height: 75vh
+
+subtitle:
+  enable: true
+  effect: true
+  source: false
+  sub:
+    - 记录网络安全 / CTF 的学习过程
+    - 以及一个项目从 0 到上线的完整记录
+
+# ---------- 首页文章布局 ----------
+# 4: 封面在上、信息在下
+index_layout: 4
+index_post_content:
+  method: 3
+  length: 400
+
+cover:
+  index_enable: true
+  aside_enable: true
+  archives_enable: true
+  default_cover:
+    - /img/cover-1.svg
+    - /img/cover-2.svg
+    - /img/cover-3.svg
+
+# ---------- 文章元信息 ----------
+post_meta:
+  page:
+    date_type: created
+    date_format: date
+    categories: true
+    tags: false
+    label: true
+  post:
+    position: left
+    date_type: both
+    date_format: date
+    categories: true
+    tags: true
+    label: true
+
+toc:
+  post: true
+  page: false
+  number: true
+  expand: false
+  style_simple: false
+  scroll_percent: true
+
+post_copyright:
+  enable: true
+  decode: false
+  author_href: https://github.com/RXtc2026
+  license: CC BY-NC-SA 4.0
+  license_url: https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+# 在文章标题旁显示「编辑此页」，直接跳到 GitHub 源码
+post_edit:
+  enable: true
+  url: https://github.com/RXtc2026/RXtc2026.github.io/edit/main/source/
+
+related_post:
+  enable: true
+  limit: 6
+  date_type: created
+
+post_pagination: 1
+
+# ---------- 页脚 ----------
+footer:
+  nav:
+  owner:
+    enable: true
+    since: 2026
+  copyright:
+    enable: true
+    version: false
+  custom_text: '用 Hexo + Butterfly 搭建，通过 GitHub Actions 自动部署'
+
+# ---------- 侧边栏 ----------
+aside:
+  enable: true
+  hide: false
+  button: true
+  mobile: true
+  position: right
+  display:
+    archive: true
+    tag: true
+    category: true
+  card_author:
+    enable: true
+    description: 记录安全 / CTF 与项目落地
+    button:
+      enable: true
+      icon: fab fa-github
+      text: GitHub
+      link: https://github.com/RXtc2026
+  card_announcement:
+    enable: true
+    content: 这里记录我的学习过程：网络安全、CTF，以及项目从 0 到上线。
+  card_recent_post:
+    enable: true
+    limit: 5
+    sort: date
+  card_newest_comments:
+    enable: false
+  card_categories:
+    enable: true
+    limit: 8
+    expand: none
+  card_tags:
+    enable: true
+    limit: 40
+    color: true
+    orderby: random
+    order: 1
+  card_archives:
+    enable: true
+    type: monthly
+    format: YYYY年MM月
+    order: -1
+    limit: 8
+  card_post_series:
+    enable: false
+  card_webinfo:
+    enable: true
+    post_count: true
+    last_push_date: true
+
+rightside_scroll_percent: true
+
+# ---------- 交互 ----------
+darkmode:
+  enable: true
+  button: true
+  autoChangeMode: false
+
+copy:
+  enable: true
+  copyright:
+    enable: false
+
+wordcount:
+  enable: true
+  post_wordcount: true
+  min2read: true
+  total_wordcount: true
+
+# 关闭第三方访客统计（新站没有数据，且会请求外部接口）
+busuanzi:
+  site_uv: false
+  site_pv: false
+  page_pv: false
+
+# 默认不加载数学公式；需要时在文章 front-matter 里加 mathjax: true
+math:
+  use: mathjax
+  per_page: false
+
+# ---------- 搜索 ----------
+search:
+  use: local_search
+  placeholder: 搜索文章…
+  local_search:
+    preload: false
+    top_n_per_article: 1
+    unescape: false
+
+# ---------- 分享与评论 ----------
+# 分享依赖外部 CDN，先关掉；评论以后可以接 giscus
+share:
+  use:
+
+comments:
+  use:
+  text: true
+  lazyload: false
+  count: false
+
+# ---------- 其他 ----------
+display_mode: light
+
+anchor:
+  auto_update: true
+  click_to_scroll: false
+
+Open_Graph_meta:
+  enable: true
+
+CDN:
+  internal_provider: local
+  third_party_provider: jsdelivr
+  version: true

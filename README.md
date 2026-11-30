@@ -1,0 +1,188 @@
+# RXtc 的学习笔记
+
+> 记录网络安全 / CTF 的学习过程，以及一个项目从 0 到上线的完整流程。
+
+- 站点地址：<https://rxtc2026.github.io>
+- 技术栈：Hexo 8 + Butterfly 5 + Markdown
+- 部署：GitHub Actions 自动构建 → GitHub Pages 托管
+
+---
+
+## 它是怎么跑起来的
+
+```text
+本地写 Markdown
+      │ git push
+      ▼
+GitHub 仓库（只存源码，public/ 不进 Git）
+      │ 推送触发 .github/workflows/deploy.yml
+      ▼
+GitHub Actions：npm ci → hexo generate → 生成 public/
+      │ 上传构建产物
+      ▼
+GitHub Pages：把 public/ 发布到公网
+```
+
+核心就三件事：
+
+1. **源码和产物分离**：`source/` 是源文件，`public/` 是每次构建临时生成的，已被 `.gitignore` 忽略。
+2. **构建在云端**：不依赖本地环境，推送到 `main` 就自动构建。
+3. **托管只发文件**：GitHub Pages 不执行后端代码，只提供静态文件。
+
+---
+
+## 本地开发
+
+需要 Node.js 18+（推荐 20 或更高）。
+
+```bash
+npm install        # 第一次拉取仓库后执行
+npm run server     # 启动本地预览
+```
+
+打开 <http://localhost:4000>。修改 `source/` 下的文件会自动刷新。
+
+其它常用命令：
+
+```bash
+npm run build      # 生成静态文件到 public/
+npm run clean      # 清空缓存和 public/（改主题配置不生效时用）
+```
+
+---
+
+## 写一篇文章
+
+```bash
+npm run new -- "文章标题"
+```
+
+会生成 `source/_posts/文章标题.md`，以及同名的图片资源文件夹。打开 md 文件开始写就行。
+
+文章开头的 front-matter：
+
+```yaml
+---
+title: 文章标题
+date: 2026-11-30 14:00:00
+categories: CTF          # 分类，只能有一个主分类（也可以写成数组）
+tags: [Web, PHP]         # 标签，可以有多个
+description: 一句话摘要，会显示在首页卡片上
+mathjax: true            # 需要数学公式时加上，不需要就删掉
+---
+```
+
+配图有两种方式：
+
+- 放进与文章同名的文件夹，正文写 `![](图片名.png)`（推荐）
+- 放进 `source/images/`，正文写 `![](/images/图片名.png)`
+
+草稿：
+
+```bash
+npx hexo new draft "草稿标题"     # 只本地可见
+npx hexo publish "草稿标题"       # 发布为正式文章
+```
+
+---
+
+## 发布
+
+```bash
+git add .
+git commit -m "post: 文章标题"
+git push
+```
+
+推送后打开仓库的 **Actions** 页面，等 `Deploy to GitHub Pages` 变绿（通常 1 分钟左右），刷新站点即可看到更新。
+
+如果构建失败，点进那次运行看日志。最常见的原因是依赖没锁好（`package-lock.json` 没提交）或 Pages 没开。
+
+---
+
+## 首次部署需要做的仓库设置
+
+这个仓库按「个人主页站点」配置，仓库名必须是 `RXtc2026.github.io`：
+
+1. **改名**：Settings → General → Repository name → `RXtc2026.github.io`
+2. **公开**：Settings → General → Danger Zone → Change visibility → Public（免费版 Pages 只支持公开仓库）
+3. **开启 Pages**：Settings → Pages → Build and deployment → Source 选 **GitHub Actions**
+
+如果仓库名不是 `RXtc2026.github.io`（例如叫 `blog`），需要同时改两处：
+
+- `_config.yml` 的 `url` 改成 `https://rxtc2026.github.io/blog`
+- 在 `_config.yml` 中加一行 `root: /blog/`
+
+---
+
+## 目录结构
+
+```text
+.
+├── .github/workflows/deploy.yml   # 自动部署流水线
+├── source/
+│   ├── _posts/                    # 文章（Markdown）
+│   ├── about/                     # 关于页
+│   ├── archives/                  # 归档页
+│   ├── categories/                # 分类页
+│   ├── tags/                      # 标签页
+│   ├── img/                       # 站点图片（SVG）
+│   └── demo/                      # 练习作品（原样部署，不做渲染）
+├── scaffolds/                     # 新建文章/页面的模板
+├── materials/                     # 学习素材，不参与部署
+├── _config.yml                    # 站点配置
+├── _config.butterfly.yml          # 主题配置
+└── package.json
+```
+
+配置文件分工：
+
+- `_config.yml`：站点名、URL、永久链接、代码高亮、文章资源目录等
+- `_config.butterfly.yml`：导航菜单、首页布局、侧边栏、搜索、暗色模式等；没写的项自动使用主题默认值
+
+---
+
+## 常见问题
+
+**改了配置没生效？**
+
+```bash
+npm run clean && npm run server
+```
+
+**中文标题的链接是一串 `%E5...`？**
+
+Hexo 默认用标题生成链接。想要英文链接，可以在文章 front-matter 里覆盖：
+
+```yaml
+permalink: ctf-web3-file-inclusion/
+```
+
+**需要公式？**
+
+在文章 front-matter 加 `mathjax: true`，主题只在需要的页面加载 MathJax。
+
+**想加评论？**
+
+主题已内置 giscus / utterances / Waline 等配置。推荐 giscus：在 <https://giscus.app> 生成配置，填进 `_config.butterfly.yml` 的 `giscus` 段，再把 `comments.use` 设为 `Giscus`。需要仓库公开并开启 Discussions。
+
+**登录页 Demo 为什么不能真登录？**
+
+`source/demo/` 下是纯静态练习页面，没有后端。GitHub Pages 也不执行 PHP/Node 代码。
+
+---
+
+## 内容说明
+
+- 文章默认采用 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 许可
+- 仓库是公开的：**不要提交密码、Token、私钥**
+- 参加中的 CTF 比赛不要公开 flag 和题解，等比赛结束后再发
+
+---
+
+## 后续可以加的东西
+
+- [ ] giscus 评论
+- [ ] 自定义域名
+- [ ] 文章封面图 / 更细的分类体系
+- [ ] 访问统计（busuanzi 已默认开启，可关）
