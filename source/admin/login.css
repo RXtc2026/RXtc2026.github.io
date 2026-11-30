@@ -91,13 +91,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: min(440px, 92vw);
-  height: min(560px, calc(100vh - 40px));
+  width: min(400px, 92vw);
+  height: min(400px, calc(100vh - 40px));
   min-height: 0;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.5);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
   box-shadow: 0 25px 45px rgba(0, 0, 0, 0.12);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
@@ -108,15 +108,13 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  padding: 40px 38px 30px;
+  padding: 40px;
   overflow-y: auto;
   border-radius: inherit;
-  background-image:
-    linear-gradient(180deg, rgba(8, 20, 40, 0.28), rgba(8, 20, 40, 0.72)),
-    url("img/login-bg.jpg");
-  background-position: center;
+  background-image: url("img/login-bg.jpg");
+  background-position: top left;
   background-repeat: no-repeat;
-  background-size: cover;
+  background-size: contain;
 }
 
 #login-view .form::-webkit-scrollbar { width: 6px; }
@@ -146,14 +144,6 @@
   background: #fff;
 }
 
-#login-view .login-sub {
-  margin: -16px 0 20px;
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 12.5px;
-  line-height: 1.6;
-  text-align: left;
-}
-
 #login-view .form .inputBox {
   width: 100%;
   margin-top: 18px;
@@ -175,6 +165,7 @@
 
 #login-view .form .inputBox input::placeholder {
   color: rgba(255, 255, 255, 0.8);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
 }
 
 #login-view .form .inputBox input:focus {
@@ -241,29 +232,31 @@
 #login-view .error {
   margin: 12px 2px 0;
   padding: 8px 12px;
+  border: 1px solid rgba(159, 18, 57, 0.16);
   border-radius: 10px;
-  background: rgba(127, 29, 29, 0.45);
-  color: #ffe4e6;
+  background: rgba(190, 18, 60, 0.12);
+  color: #9f1239;
   font-size: 12.5px;
   line-height: 1.6;
 }
 
 #login-view .help {
   margin-top: 16px;
-  color: rgba(255, 255, 255, 0.9);
+  color: #24425f;
   font-size: 12.5px;
   line-height: 1.65;
 }
 
 #login-view .help[open] {
   padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: 10px;
-  background: rgba(8, 20, 40, 0.42);
+  background: rgba(255, 255, 255, 0.45);
 }
 
 #login-view .help summary {
   cursor: pointer;
-  color: #fff;
+  color: #163a5c;
   font-weight: 600;
 }
 
@@ -273,12 +266,13 @@
 }
 
 #login-view .help p { margin: 8px 0 0; }
-#login-view .help a { color: #fff; font-weight: 600; }
+#login-view .help a { color: #0b4f7a; font-weight: 600; }
 
 #login-view .help code {
   padding: 1px 5px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(19, 56, 86, 0.1);
+  color: #163a5c;
   font-family: var(--mono);
   font-size: 0.92em;
 }
@@ -291,13 +285,13 @@
   margin: 16px 0 0;
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(8, 20, 40, 0.42);
-  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.45);
+  color: #24425f;
   font-size: 12px;
 }
 
 #login-view .login-note a {
-  color: #fff;
+  color: #0b4f7a;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
