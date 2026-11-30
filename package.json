@@ -2,7 +2,7 @@
   "name": "rxtc-blog",
   "version": "1.0.0",
   "private": true,
-  "description": "RXtc 的学习笔记 - 网络安全/CTF 与项目落地记录",
+  "description": "RXtc 的博客 - 网络安全/CTF 与项目落地记录",
   "scripts": {
     "build": "hexo generate",
     "clean": "hexo clean",
