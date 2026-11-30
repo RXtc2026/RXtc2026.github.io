@@ -3,6 +3,7 @@ title: 简单的sql注入
 date: 2026-11-30 17:04:00
 tags:
   - Web
+cover: /images/covers/cover-1796046645888.webp
 ---
 
 `group_concat()`把东西拼接在一行里
