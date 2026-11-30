@@ -9,6 +9,7 @@ tags:
   - GitHub Pages
   - GitHub Actions
 description: 从零搭好一个 Hexo 博客，并搞清楚它到底是怎么发布到互联网上的。
+cover: /images/covers/cover-1796046618342.jpg
 ---
 
 这个博客的第一篇文章，就用来记录它自己的诞生过程。
