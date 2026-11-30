@@ -965,6 +965,84 @@ input:disabled { opacity: 0.6; }
 .toast.is-warn { background: var(--warn); }
 .toast.is-error { background: #991b1b; }
 
+/* ---------- 头像弹窗 ---------- */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(2px);
+}
+
+.modal-card {
+  position: relative;
+  width: min(440px, 100%);
+  padding: 22px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 30px 80px rgba(15, 23, 42, 0.25);
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-head h2 { margin: 0; font-size: 18px; }
+
+.avatar-editor {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-top: 20px;
+}
+
+.avatar-preview-img {
+  flex: none;
+  width: 110px;
+  height: 110px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #f1f5f9;
+  object-fit: cover;
+}
+
+.avatar-editor-body { min-width: 0; }
+
+.modal-hint {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.modal-status {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.modal-status.is-error { color: var(--danger); }
+
+@media (max-width: 560px) {
+  .avatar-editor {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 /* ---------- 响应式 ---------- */
 
 @media (max-width: 900px) {

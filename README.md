@@ -108,6 +108,8 @@ P3 已实现：GitHub Token 登录、文章/草稿列表、Markdown 分栏编辑
 
 封面会写入 front-matter 的 `cover`，显示在首页文章卡片上；不选则使用 `_config.butterfly.yml` 里的默认封面。正文图片会插入 Markdown，并上传到 `source/images/posts/<slug>/`；封面图片上传到 `source/images/covers/`。每次上传会单独提交一次，超过 10MB 的图片会被拒绝，大图会自动压缩。
 
+头像：管理台右上角「头像」→ 上传新头像，自动裁成 400×400、压缩后上传，并更新 `_config.butterfly.yml` 的 `avatar.img`，约 1 分钟后博客侧边栏生效。
+
 导入支持 `.md` / `.markdown` / `.txt`：选择文件后自动解析 front-matter 并填入编辑器，检查后点保存即可。一次导入一篇；Word 文档需要先转成 Markdown。
 
 注意：导入只处理文字，**不会自动上传文中引用的本地图片**（例如 `E:\截图\xxx.png` 或 `image.png`）。请在编辑器里把光标放到原位置，用工具栏「图片」重新插入。

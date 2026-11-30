@@ -22,7 +22,9 @@
     dirty: false,
     saving: false,
     uploadingCover: false,
-    uploadingImage: false
+    uploadingImage: false,
+    uploadingAvatar: false,
+    avatarPath: '/img/avatar.svg'
   };
 
   const $ = (id) => document.getElementById(id);
@@ -75,6 +77,12 @@
   const coverUrl = $('cover-url');
   const coverGallery = $('cover-gallery');
   const bodyImageFile = $('body-image-file');
+  const avatarBtn = $('avatar-btn');
+  const avatarModal = $('avatar-modal');
+  const avatarClose = $('avatar-close');
+  const avatarUploadBtn = $('avatar-upload-btn');
+  const avatarFile = $('avatar-file');
+  const avatarStatus = $('avatar-status');
   const toast = $('toast');
 
   let previewTimer = 0;
@@ -453,6 +461,7 @@
     $('repo-label').textContent = repo.full_name;
     showError('');
     loadPosts();
+    loadAvatar();
   }
 
   function logout(message = '') {
@@ -465,6 +474,12 @@
     clearSavedToken();
     resetEditorState();
     resetDetail();
+    closeAvatarModal();
+    state.uploadingAvatar = false;
+    avatarUploadBtn.disabled = false;
+    avatarUploadBtn.textContent = '上传新头像';
+    avatarStatus.hidden = true;
+    avatarStatus.classList.remove('is-error');
     postList.textContent = '';
     listStatus.textContent = '';
     listStatus.classList.remove('is-error');
@@ -1467,6 +1482,174 @@
     }
   }
 
+  function avatarPreviewSrc(path) {
+    if (!path) return '/img/avatar.svg';
+    if (/^(https?:)?\/\//i.test(path) || path.startsWith('data:')) return path;
+    if (path.startsWith('/images/')) return rawUrlFor('source' + path);
+    return path;
+  }
+
+  function updateAvatarDisplays() {
+    const src = avatarPreviewSrc(state.avatarPath);
+    document.querySelectorAll('.admin-avatar').forEach((image) => {
+      image.src = src;
+    });
+  }
+
+  async function loadAvatar() {
+    try {
+      const data = await api('/repos/' + OWNER + '/' + REPO + '/contents/_config.butterfly.yml?ref=' + BRANCH);
+      const text = decodeBase64(data.content || '');
+      const config = window.jsyaml.load(text) || {};
+      const img = config.avatar && config.avatar.img;
+      state.avatarPath = typeof img === 'string' && img ? img : '/img/avatar.svg';
+    } catch (_) {
+      state.avatarPath = '/img/avatar.svg';
+    }
+    updateAvatarDisplays();
+  }
+
+  async function prepareAvatar(file) {
+    const isImage = (file.type && file.type.startsWith('image/'))
+      || /\.(jpe?g|png|webp|gif|svg)$/i.test(file.name || '');
+    if (!isImage) throw new Error('请选择图片文件');
+    if (file.size > 10 * 1024 * 1024) throw new Error('头像图片超过 10MB');
+
+    const url = URL.createObjectURL(file);
+    try {
+      const image = await loadImage(url);
+      const width = image.naturalWidth || image.width;
+      const height = image.naturalHeight || image.height;
+      if (!width || !height) throw new Error('头像图片无法读取');
+
+      const side = Math.min(width, height);
+      const sx = (width - side) / 2;
+      const sy = (height - side) / 2;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 400;
+      canvas.height = 400;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('无法处理头像图片');
+      context.drawImage(image, sx, sy, side, side, 0, 0, 400, 400);
+
+      let blob = await canvasToBlob(canvas, 'image/webp', 0.9);
+      let ext = 'webp';
+      if (!blob || blob.type !== 'image/webp') {
+        blob = await canvasToBlob(canvas, 'image/png');
+        ext = 'png';
+      }
+      if (!blob) throw new Error('头像处理失败');
+      return { blob, ext };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function uploadAvatar(file) {
+    const prepared = await prepareAvatar(file);
+    const filename = 'avatar-' + Date.now() + '.' + prepared.ext;
+    const repoPath = 'source/images/avatar/' + filename;
+    const content = await blobToBase64(prepared.blob);
+
+    await api('/repos/' + OWNER + '/' + REPO + '/contents/' + encodePath(repoPath), {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: 'avatar: ' + filename,
+        content,
+        branch: BRANCH
+      })
+    });
+
+    return {
+      repoPath,
+      sitePath: '/images/avatar/' + filename,
+      rawUrl: rawUrlFor(repoPath)
+    };
+  }
+
+  function replaceAvatarInConfig(text, sitePath) {
+    const lines = text.split(/\r?\n/);
+    let inAvatar = false;
+
+    for (let i = 0; i < lines.length; i += 1) {
+      if (/^avatar:\s*$/.test(lines[i])) {
+        inAvatar = true;
+        continue;
+      }
+      if (!inAvatar) continue;
+      if (/^\S/.test(lines[i])) break;
+      if (/^\s+img:\s*/.test(lines[i])) {
+        lines[i] = lines[i].replace(/^(\s+img:\s*).*$/, '$1' + sitePath);
+        return lines.join('\n');
+      }
+    }
+    return null;
+  }
+
+  async function updateAvatarConfig(sitePath) {
+    const data = await api('/repos/' + OWNER + '/' + REPO + '/contents/_config.butterfly.yml?ref=' + BRANCH);
+    const text = decodeBase64(data.content || '');
+    const next = replaceAvatarInConfig(text, sitePath);
+    if (!next) throw new Error('没有在 _config.butterfly.yml 里找到 avatar.img');
+
+    await api('/repos/' + OWNER + '/' + REPO + '/contents/_config.butterfly.yml', {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: 'avatar: update',
+        content: encodeBase64Utf8(next),
+        sha: data.sha,
+        branch: BRANCH
+      })
+    });
+  }
+
+  async function handleAvatarFile(event) {
+    const input = event.target;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file || state.uploadingAvatar) return;
+
+    state.uploadingAvatar = true;
+    avatarUploadBtn.disabled = true;
+    avatarUploadBtn.textContent = '上传中…';
+    avatarStatus.hidden = true;
+    avatarStatus.classList.remove('is-error');
+
+    try {
+      const result = await uploadAvatar(file);
+      await updateAvatarConfig(result.sitePath);
+      state.avatarPath = result.sitePath;
+      updateAvatarDisplays();
+      avatarStatus.textContent = '头像已更新，约 1 分钟后生效';
+      avatarStatus.hidden = false;
+      toastMessage('头像已更新，约 1 分钟后生效');
+    } catch (error) {
+      if (error.status === 401) {
+        logout('登录已失效，请重新输入 Token。');
+        return;
+      }
+      avatarStatus.textContent = writeErrorText(error);
+      avatarStatus.classList.add('is-error');
+      avatarStatus.hidden = false;
+    } finally {
+      state.uploadingAvatar = false;
+      avatarUploadBtn.disabled = false;
+      avatarUploadBtn.textContent = '上传新头像';
+    }
+  }
+
+  function openAvatarModal() {
+    avatarModal.hidden = false;
+    avatarStatus.hidden = true;
+    avatarStatus.classList.remove('is-error');
+    updateAvatarDisplays();
+  }
+
+  function closeAvatarModal() {
+    avatarModal.hidden = true;
+  }
+
   function insertMarkdown(kind) {
     if (!state.editing) return;
 
@@ -1579,6 +1762,20 @@
       logout();
     });
 
+    avatarBtn.addEventListener('click', openAvatarModal);
+    avatarClose.addEventListener('click', closeAvatarModal);
+    avatarModal.addEventListener('click', (event) => {
+      if (event.target.classList.contains('modal-backdrop')) closeAvatarModal();
+    });
+    avatarUploadBtn.addEventListener('click', () => {
+      avatarFile.value = '';
+      avatarFile.click();
+    });
+    avatarFile.addEventListener('change', handleAvatarFile);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !avatarModal.hidden) closeAvatarModal();
+    });
+
     window.addEventListener('beforeunload', (event) => {
       if (!state.dirty) return;
       event.preventDefault();
@@ -1621,6 +1818,7 @@
       },
       selectPost,
       loadPosts,
+      loadAvatar,
       openNewPost,
       openEditPost(path) {
         const post = state.posts.find((item) => item.path === path);
