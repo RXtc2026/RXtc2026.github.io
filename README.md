@@ -106,6 +106,8 @@ git push
 
 P1 已实现：GitHub Token 登录、文章/草稿列表、只读 Markdown 预览。编辑与发布在 P2 加入。
 
+登录界面复用了 `source/demo/login/` 的原版视觉（渐变、模糊色块、漂浮方块、动漫图），只把用户名/密码换成了 Token 输入；壁纸压缩后放在 `source/admin/img/`，避免一次加载 5MB 原图。
+
 首次使用：
 
 1. GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens

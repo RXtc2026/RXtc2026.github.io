@@ -9,42 +9,57 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://raw.githubusercontent.com https://*.githubusercontent.com; connect-src 'self' https://api.github.com; font-src 'self'; base-uri 'none'; form-action 'none'">
   <title>管理台 | RXtc 的学习笔记</title>
   <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="login.css">
 </head>
 <body>
-  <!-- 登录 -->
+  <!-- 登录（复用原登录页视觉） -->
   <section id="login-view" class="login-view">
-    <div class="login-card">
-      <img class="login-avatar" src="/img/avatar.svg" alt="RXtc">
-      <h1>RXtc 管理台</h1>
-      <p class="login-sub">用 GitHub Token 连接仓库，只读浏览文章</p>
+    <div class="color color-1"></div>
+    <div class="color color-2"></div>
+    <div class="color color-3"></div>
 
-      <form id="login-form" novalidate>
-        <div class="field">
-          <label for="token">Fine-grained Token</label>
-          <div class="token-row">
-            <input id="token" type="password" autocomplete="off" spellcheck="false"
-                   placeholder="github_pat_...">
-            <button type="button" id="toggle-token" class="ghost-btn" aria-pressed="false">显示</button>
-          </div>
+    <div class="box">
+      <div class="square s1"><img src="img/login-face.jpg" alt=""></div>
+      <div class="square s2"><img src="img/login-bg.jpg" alt=""></div>
+      <div class="square s3"></div>
+      <div class="square s4"></div>
+      <div class="square s5"></div>
+
+      <div class="container">
+        <div class="form">
+          <h2>RXtc 管理台</h2>
+          <p class="login-sub">用 GitHub Token 连接仓库，只读浏览文章</p>
+
+          <form id="login-form" novalidate>
+            <div class="inputBox token-box">
+              <input id="token" type="password" autocomplete="off" spellcheck="false"
+                     placeholder="github_pat_...">
+              <button type="button" id="toggle-token" class="show-btn" aria-pressed="false">显示</button>
+            </div>
+
+            <div class="inputBox">
+              <button type="submit" id="login-btn" class="submit-btn">连接 GitHub</button>
+            </div>
+
+            <p id="login-error" class="error" hidden></p>
+
+            <details class="help">
+              <summary>怎么创建 Token？</summary>
+              <ol>
+                <li>打开 GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens</li>
+                <li>Repository access 选择 <strong>Only select repositories</strong> → <code>RXtc2026.github.io</code></li>
+                <li>Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>（P2 保存需要写入）</li>
+                <li>设置过期时间，生成后复制 <code>github_pat_...</code></li>
+              </ol>
+              <p><a href="https://github.com/settings/tokens?type=beta" target="_blank" rel="noopener noreferrer">打开 GitHub Token 设置</a></p>
+            </details>
+
+            <p class="login-note">
+              <span>Token 只保存在当前标签页的 sessionStorage</span>
+              <a href="/">返回博客</a>
+            </p>
+          </form>
         </div>
-        <button type="submit" id="login-btn" class="primary-btn">连接 GitHub</button>
-        <p id="login-error" class="error" hidden></p>
-      </form>
-
-      <details class="help">
-        <summary>怎么创建 Token？</summary>
-        <ol>
-          <li>打开 GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens</li>
-          <li>Repository access 选择 <strong>Only select repositories</strong> → <code>RXtc2026.github.io</code></li>
-          <li>Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>（P2 保存需要写入）</li>
-          <li>设置过期时间，生成后复制 <code>github_pat_...</code></li>
-        </ol>
-        <p><a href="https://github.com/settings/tokens?type=beta" target="_blank" rel="noopener noreferrer">打开 GitHub Token 设置</a></p>
-      </details>
-
-      <div class="login-foot">
-        <span>Token 只保存在当前标签页的 sessionStorage</span>
-        <a href="/">返回博客</a>
       </div>
     </div>
   </section>
