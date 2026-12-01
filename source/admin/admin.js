@@ -929,6 +929,16 @@
     state.activePath = path;
     updateActiveRow();
     renderDetail(post);
+
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      const panel = document.querySelector('.detail-panel');
+      const topbar = document.querySelector('.topbar');
+      if (panel) {
+        const top = panel.getBoundingClientRect().top + window.scrollY
+          - (topbar ? topbar.offsetHeight : 0) - 8;
+        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      }
+    }
   }
 
   // ---------- 编辑器 ----------
@@ -953,6 +963,7 @@
     coverGallery.hidden = true;
     coverPreview.textContent = '';
     coverUrl.value = '';
+    setEditingLayout(false);
   }
 
   function closeEditorState() {
@@ -965,14 +976,26 @@
     coverGallery.hidden = true;
     coverPreview.textContent = '';
     coverUrl.value = '';
+    setEditingLayout(false);
+  }
+
+  function setEditingLayout(active) {
+    const layout = document.querySelector('.layout');
+    if (layout) layout.classList.toggle('is-editing', active);
   }
 
   function showEditor() {
     detail.hidden = true;
     detailEmpty.hidden = true;
     editor.hidden = false;
+    setEditingLayout(true);
+
     const panel = document.querySelector('.detail-panel');
     if (panel) panel.scrollTop = 0;
+
+    if (window.matchMedia('(max-width: 900px)').matches) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }
 
   function restoreDetailView() {
@@ -1522,6 +1545,7 @@
       state.editing = null;
       state.dirty = false;
       editor.hidden = true;
+      setEditingLayout(false);
       detail.hidden = true;
       detailEmpty.hidden = false;
       state.activePath = payload.path;
