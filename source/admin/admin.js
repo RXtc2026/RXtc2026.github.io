@@ -18,6 +18,7 @@
     posts: [],
     activePath: '',
     currentPost: null,
+    filter: 'all',
     loading: false,
     toastTimer: 0,
     editing: null,
@@ -45,6 +46,7 @@
   const refreshBtn = $('refresh-btn');
   const logoutBtn = $('logout-btn');
   const newPostBtn = $('new-post-btn');
+  const newDiaryBtn = $('new-diary-btn');
   const importPostBtn = $('import-post-btn');
   const importFileInput = $('import-file');
   const detailEmpty = $('detail-empty');
@@ -610,6 +612,10 @@
     listStatus.textContent = '';
     listStatus.classList.remove('is-error');
     tokenInput.value = '';
+    state.filter = 'all';
+    document.querySelectorAll('.list-filter button').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.filter === 'all');
+    });
     updateOAuthUI();
     showLogin(message);
   }
@@ -753,6 +759,18 @@
 
   // ---------- 列表渲染 ----------
 
+  function isDiaryPost(post) {
+    return Boolean(post && Array.isArray(post.categories) && post.categories.includes('日记'));
+  }
+
+  function setListFilter(filter) {
+    state.filter = filter === 'diary' || filter === 'article' ? filter : 'all';
+    document.querySelectorAll('.list-filter button').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.filter === state.filter);
+    });
+    if (!state.loading) renderList();
+  }
+
   function createPostRow(post) {
     const row = document.createElement('button');
     row.type = 'button';
@@ -771,6 +789,13 @@
       const badge = document.createElement('span');
       badge.className = 'draft-badge';
       badge.textContent = '草稿';
+      top.appendChild(badge);
+    }
+
+    if (isDiaryPost(post)) {
+      const badge = document.createElement('span');
+      badge.className = 'diary-badge';
+      badge.textContent = '日记';
       top.appendChild(badge);
     }
 
@@ -801,18 +826,32 @@
   function renderList() {
     postList.textContent = '';
 
-    const published = state.posts.filter((post) => !post.draft);
-    const drafts = state.posts.filter((post) => post.draft);
-    const count = state.posts.length;
+    const filtered = state.posts.filter((post) => {
+      if (state.filter === 'diary') return isDiaryPost(post);
+      if (state.filter === 'article') return !isDiaryPost(post);
+      return true;
+    });
 
-    listStatus.textContent = count
-      ? '共 ' + count + ' 篇 · 草稿 ' + drafts.length + ' 篇'
-      : '还没有文章';
+    const published = filtered.filter((post) => !post.draft);
+    const drafts = filtered.filter((post) => post.draft);
+    const count = filtered.length;
+
+    if (state.filter === 'diary') {
+      listStatus.textContent = count ? '日记 · ' + count + ' 篇' : '还没有日记';
+    } else if (state.filter === 'article') {
+      listStatus.textContent = count ? '文章 · ' + count + ' 篇' : '还没有文章';
+    } else {
+      listStatus.textContent = count
+        ? '共 ' + count + ' 篇 · 草稿 ' + drafts.length + ' 篇'
+        : '还没有文章';
+    }
 
     if (!count) {
       const empty = document.createElement('div');
       empty.className = 'empty';
-      empty.textContent = '还没有文章。点击右上角「新建」写第一篇。';
+      empty.textContent = state.filter === 'diary'
+        ? '还没有日记。点「写日记」写第一篇。'
+        : '还没有文章。点击右上角「新建」写第一篇。';
       postList.appendChild(empty);
       return;
     }
@@ -1232,7 +1271,7 @@
     toastMessage('封面地址已应用');
   }
 
-  function openNewPost() {
+  function openNewPost(category) {
     if (state.editing && !maybeDiscardEditor()) return;
 
     closeEditorState();
@@ -1250,13 +1289,14 @@
     state.currentPost = null;
     state.activePath = '';
     updateActiveRow();
+    setListFilter(category === '日记' ? 'diary' : 'all');
 
-    editorTitle.textContent = '新建文章';
+    editorTitle.textContent = category === '日记' ? '写日记' : '新建文章';
     slugField.hidden = false;
     fieldTitle.value = '';
     fieldSlug.value = '';
     fieldDate.value = nowDateTimeLocal();
-    fieldCategories.value = '';
+    fieldCategories.value = category || '';
     fieldTags.value = '';
     fieldDescription.value = '';
     fieldMathjax.checked = false;
@@ -1400,7 +1440,8 @@
     state.currentPost = post;
     updateActiveRow();
 
-    editorTitle.textContent = post.draft ? '编辑草稿' : '编辑文章';
+    const diary = isDiaryPost(post);
+    editorTitle.textContent = diary ? '编辑日记' : (post.draft ? '编辑草稿' : '编辑文章');
     slugField.hidden = true;
     fieldTitle.value = post.title;
     fieldSlug.value = post.name;
@@ -1867,7 +1908,11 @@
     });
 
     refreshBtn.addEventListener('click', () => loadPosts());
-    newPostBtn.addEventListener('click', openNewPost);
+    newPostBtn.addEventListener('click', () => openNewPost());
+    newDiaryBtn.addEventListener('click', () => openNewPost('日记'));
+    document.querySelectorAll('.list-filter button').forEach((button) => {
+      button.addEventListener('click', () => setListFilter(button.dataset.filter));
+    });
     importPostBtn.addEventListener('click', () => {
       importFileInput.value = '';
       importFileInput.click();

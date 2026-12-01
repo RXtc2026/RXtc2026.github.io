@@ -91,9 +91,15 @@
           <h2>文章</h2>
           <div class="panel-actions">
             <button id="new-post-btn" class="ghost-btn small" type="button">新建</button>
+            <button id="new-diary-btn" class="ghost-btn small" type="button">写日记</button>
             <button id="import-post-btn" class="ghost-btn small" type="button">导入</button>
             <button id="refresh-btn" class="ghost-btn small" type="button">刷新</button>
           </div>
+        </div>
+        <div class="list-filter" role="tablist" aria-label="文章筛选">
+          <button type="button" class="is-active" data-filter="all">全部</button>
+          <button type="button" data-filter="article">文章</button>
+          <button type="button" data-filter="diary">日记</button>
         </div>
         <div id="list-status" class="status" aria-live="polite"></div>
         <div id="post-list" class="post-list"></div>
