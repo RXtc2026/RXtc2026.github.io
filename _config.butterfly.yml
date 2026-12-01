@@ -105,9 +105,9 @@ post_copyright:
   license: CC BY-NC-SA 4.0
   license_url: https://creativecommons.org/licenses/by-nc-sa/4.0/
 
-# 在文章标题旁显示「编辑此页」，直接跳到 GitHub 源码
+# 前台不显示「编辑此页」入口；文章编辑统一走 /admin/
 post_edit:
-  enable: true
+  enable: false
   url: https://github.com/RXtc2026/RXtc2026.github.io/edit/main/source/
 
 related_post:
