@@ -33,7 +33,7 @@ GitHub Pages：把 public/ 发布到公网
 
 ## 本地开发
 
-需要 Node.js 18+（推荐 20 或更高）。
+需要 Node.js 22.12+（推荐 22 LTS；`sanitize-html` 的引擎要求）。
 
 ```bash
 npm install        # 第一次拉取仓库后执行
@@ -71,6 +71,8 @@ description: 一句话摘要，会显示在首页卡片上
 mathjax: true            # 需要数学公式时加上，不需要就删掉
 ---
 ```
+
+> 标题、描述、封面、分类和标签会在构建时清洗：HTML 标签、单双引号、反斜杠等会被移除或替换，避免进入 JSON-LD、主题 JS 或侧边栏时注入。正文里的原始 HTML 也会清洗，代码块不受影响。
 
 配图有两种方式：
 
@@ -152,6 +154,7 @@ P3 已实现：GitHub Token 登录、文章/草稿列表、Markdown 分栏编辑
 - 不要把 Token 写进文件、提交到 Git 或发给别人
 - 管理台页面是公开的，但所有写操作都依赖 Token 授权
 - `source/admin/` 在 `_config.yml` 的 `skip_render` 中，Hexo 不渲染它
+- 构建时由 `scripts/sanitize-post-html.js` 使用 `sanitize-html` 清洗正文，移除 `script`、`iframe`、事件属性和 `javascript:` URL；front-matter 的标题、描述、封面/顶部图、分类/标签也会清洗。管理台的 DOMPurify 只保护后台预览，公开页面以构建时清洗为准。
 
 ---
 
