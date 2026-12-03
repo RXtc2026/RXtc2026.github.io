@@ -48,7 +48,7 @@ avatar:
 # ---------- 顶部横幅 ----------
 disable_top_img: false
 default_top_img: /img/banner.svg
-index_img: /img/banner.svg
+index_img: /images/banners/home.jpg
 index_site_info_top: 35%
 index_top_img_height: 75vh
 
@@ -251,5 +251,6 @@ CDN:
 inject:
   head:
     - '<link rel="stylesheet" href="/css/share.css">'
+    - '<link rel="stylesheet" href="/css/banner.css">'
   bottom:
     - '<script src="/js/share.js" defer></script>'

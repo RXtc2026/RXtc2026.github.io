@@ -1,0 +1,19 @@
+/* 首页横幅：换成照片后画面元素比较多，加深遮罩并加强文字阴影，保证标题可读 */
+#page-header.full_page:before {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.55) 0%,
+    rgba(0, 0, 0, 0.3) 35%,
+    rgba(0, 0, 0, 0.35) 65%,
+    rgba(0, 0, 0, 0.6) 100%
+  );
+}
+
+#page-header #site-title {
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.8), 0 0 3px rgba(0, 0, 0, 0.7);
+}
+
+#page-header #site-subtitle {
+  color: #f1f5f9;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85), 0 0 3px rgba(0, 0, 0, 0.8);
+}
