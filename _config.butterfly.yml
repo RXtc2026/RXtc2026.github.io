@@ -43,7 +43,7 @@ favicon: /img/favicon.svg
 
 avatar:
   img: /images/avatar/avatar-1796120157609.webp
-  effect: true
+  effect: false
 
 # ---------- 顶部横幅 ----------
 disable_top_img: false
