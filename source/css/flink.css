@@ -1,0 +1,124 @@
+/* 友链卡片：顶部大图 + 名称 + 描述 + 右上箭头，三列网格 */
+#article-container .flink .flink-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  padding: 0;
+  overflow: visible;
+  text-align: left;
+}
+
+#article-container .flink .flink-list > .flink-list-item {
+  position: relative;
+  float: none;
+  width: auto !important;
+  height: auto;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--flink-border, rgba(0, 0, 0, 0.06));
+  border-radius: 12px;
+  background: var(--card-bg);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* 关掉主题的缩放遮罩和「hover 收起图标」效果 */
+#article-container .flink .flink-list > .flink-list-item:before {
+  content: none;
+}
+
+#article-container .flink .flink-list > .flink-list-item:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.12);
+}
+
+#article-container .flink .flink-list > .flink-list-item a {
+  display: block;
+  color: inherit;
+}
+
+/* 顶部大图 */
+#article-container .flink .flink-list > .flink-list-item .flink-item-icon {
+  float: none;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  margin: 0;
+  border-radius: 0;
+  transition: none;
+}
+
+#article-container .flink .flink-list > .flink-list-item:hover .flink-item-icon {
+  width: 100%;
+  margin-left: 0;
+}
+
+#article-container .flink .flink-list > .flink-list-item .flink-item-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  transition: transform 0.35s ease;
+}
+
+#article-container .flink .flink-list > .flink-list-item:hover .flink-item-icon img {
+  transform: scale(1.04);
+}
+
+/* 文字区 */
+#article-container .flink .flink-item-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  padding: 14px 16px 0;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+}
+
+#article-container .flink .flink-item-name::after {
+  content: '↗';
+  flex: none;
+  margin-left: auto;
+  color: #94a3b8;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+#article-container .flink .flink-item-desc {
+  height: auto;
+  padding: 6px 16px 16px;
+  overflow: hidden;
+  color: #667085;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 深色模式 */
+[data-theme='dark'] #article-container .flink .flink-list > .flink-list-item {
+  --flink-border: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+[data-theme='dark'] #article-container .flink .flink-item-desc {
+  color: #a3aed0;
+}
+
+@media (max-width: 1024px) {
+  #article-container .flink .flink-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  #article-container .flink .flink-list {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}
