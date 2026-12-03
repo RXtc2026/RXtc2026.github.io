@@ -6,6 +6,8 @@
   const BRANCH = 'main';
   const POSTS_DIR = 'source/_posts';
   const DRAFTS_DIR = 'source/_drafts';
+  const LINKS_PATH = 'source/_data/link.yml';
+  const LINKS_IMAGE_DIR = 'source/images/links';
   const TOKEN_KEY = 'rxtc_admin_token';
   const OAUTH_STATE_KEY = 'rxtc_oauth_state';
   const API = 'https://api.github.com';
@@ -27,7 +29,17 @@
     uploadingCover: false,
     uploadingImage: false,
     uploadingAvatar: false,
-    avatarPath: '/img/avatar.svg'
+    avatarPath: '/img/avatar.svg',
+    view: 'posts',
+    links: [],
+    linksSha: '',
+    linksLoaded: false,
+    linksLoading: false,
+    linksSaving: false,
+    linkGroupIndex: -1,
+    linkModalMode: '',
+    linkEditingIndex: -1,
+    uploadingLinkAvatar: false
   };
 
   const $ = (id) => document.getElementById(id);
@@ -89,6 +101,36 @@
   const avatarFile = $('avatar-file');
   const avatarStatus = $('avatar-status');
   const toast = $('toast');
+
+  const postsLayout = $('posts-layout');
+  const linksLayout = $('links-layout');
+  const linkStatus = $('link-status');
+  const linkGroupList = $('link-group-list');
+  const linkEmpty = $('link-empty');
+  const linkGroupView = $('link-group-view');
+  const linkGroupTitle = $('link-group-title');
+  const linkGroupDescText = $('link-group-desc');
+  const linkGroupEditBtn = $('link-group-edit');
+  const linkGroupDeleteBtn = $('link-group-delete');
+  const linkList = $('link-list');
+  const linkNewBtn = $('link-new');
+  const linkGroupNewBtn = $('link-group-new');
+  const linkRefreshBtn = $('link-refresh');
+  const linkModal = $('link-modal');
+  const linkModalTitle = $('link-modal-title');
+  const linkModalClose = $('link-modal-close');
+  const linkModalCancel = $('link-modal-cancel');
+  const linkModalSave = $('link-modal-save');
+  const linkModalStatus = $('link-modal-status');
+  const linkName = $('link-name');
+  const linkUrl = $('link-url');
+  const linkDescr = $('link-descr');
+  const linkAvatarUrl = $('link-avatar-url');
+  const linkAvatarPreview = $('link-avatar-preview');
+  const linkAvatarUpload = $('link-avatar-upload');
+  const linkAvatarFile = $('link-avatar-file');
+  const linkGroupName = $('link-group-name');
+  const linkGroupDescInput = $('link-group-desc-input');
 
   let previewTimer = 0;
   let oauthPending = null;
@@ -608,6 +650,7 @@
     avatarUploadBtn.textContent = '上传新头像';
     avatarStatus.hidden = true;
     avatarStatus.classList.remove('is-error');
+    resetLinksState();
     postList.textContent = '';
     listStatus.textContent = '';
     listStatus.classList.remove('is-error');
@@ -1019,8 +1062,7 @@
   }
 
   function setEditingLayout(active) {
-    const layout = document.querySelector('.layout');
-    if (layout) layout.classList.toggle('is-editing', active);
+    if (postsLayout) postsLayout.classList.toggle('is-editing', active);
   }
 
   function showEditor() {
@@ -1029,7 +1071,7 @@
     editor.hidden = false;
     setEditingLayout(true);
 
-    const panel = document.querySelector('.detail-panel');
+    const panel = postsLayout ? postsLayout.querySelector('.detail-panel') : null;
     if (panel) panel.scrollTop = 0;
 
     if (window.matchMedia('(max-width: 900px)').matches) {
@@ -1892,6 +1934,640 @@
     fieldBody.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  // ---------- 友链 ----------
+
+  function setLinkStatus(text, isError = false) {
+    linkStatus.textContent = text || '';
+    linkStatus.classList.toggle('is-error', Boolean(isError));
+  }
+
+  function setLinkModalStatus(text, isError = false) {
+    linkModalStatus.textContent = text || '';
+    linkModalStatus.hidden = !text;
+    linkModalStatus.classList.toggle('is-error', Boolean(isError));
+  }
+
+  function resetLinksState() {
+    state.links = [];
+    state.linksSha = '';
+    state.linksLoaded = false;
+    state.linksLoading = false;
+    state.linksSaving = false;
+    state.linkGroupIndex = -1;
+    state.linkModalMode = '';
+    state.linkEditingIndex = -1;
+    state.uploadingLinkAvatar = false;
+    state.view = 'posts';
+    if (postsLayout) postsLayout.hidden = false;
+    if (linksLayout) linksLayout.hidden = true;
+    linkGroupList.textContent = '';
+    linkList.textContent = '';
+    linkStatus.textContent = '';
+    linkStatus.classList.remove('is-error');
+    linkGroupView.hidden = true;
+    linkEmpty.hidden = false;
+    closeLinkModal();
+    document.querySelectorAll('.view-switch button').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.view === 'posts');
+    });
+  }
+
+  function switchAdminView(view) {
+    const target = view === 'links' ? 'links' : 'posts';
+    if (state.view === target) return;
+    // 切走文章编辑前先确认，避免未保存的修改被静默丢弃
+    if (state.editing && !maybeDiscardEditor()) return;
+
+    state.view = target;
+    postsLayout.hidden = target !== 'posts';
+    linksLayout.hidden = target !== 'links';
+    document.querySelectorAll('.view-switch button').forEach((button) => {
+      button.classList.toggle('is-active', button.dataset.view === target);
+    });
+
+    if (target !== 'links') return;
+    if (!state.linksLoaded) loadLinks();
+    else {
+      renderLinkGroups();
+      renderLinkGroupDetail();
+    }
+  }
+
+  async function readLinkFile() {
+    try {
+      const data = await api(
+        '/repos/' + OWNER + '/' + REPO + '/contents/' + encodePath(LINKS_PATH) + '?ref=' + BRANCH
+      );
+      return { text: decodeBase64(data.content || ''), sha: data.sha };
+    } catch (error) {
+      // 文件还不存在：第一次保存时创建
+      if (error.status === 404) return { text: '', sha: '' };
+      throw error;
+    }
+  }
+
+  function parseLinkData(text) {
+    if (!text || !text.trim()) return [];
+    let data;
+    try {
+      data = window.jsyaml.load(text);
+    } catch (error) {
+      throw new Error('link.yml 解析失败：' + (error.message || '格式不正确'));
+    }
+    if (!Array.isArray(data)) return [];
+
+    return data
+      .filter((group) => group && typeof group === 'object')
+      .map((group) => ({
+        class_name: typeof group.class_name === 'string' ? group.class_name : '',
+        class_desc: typeof group.class_desc === 'string' ? group.class_desc : '',
+        link_list: (Array.isArray(group.link_list) ? group.link_list : [])
+          .filter((item) => item && typeof item === 'object')
+          .map((item) => ({
+            name: typeof item.name === 'string' ? item.name : '',
+            link: typeof item.link === 'string' ? item.link : '',
+            avatar: typeof item.avatar === 'string' ? item.avatar : '',
+            descr: typeof item.descr === 'string' ? item.descr : ''
+          }))
+      }));
+  }
+
+  function serializeLinkData() {
+    const groups = state.links.map((group) => {
+      const entry = {};
+      if (group.class_name) entry.class_name = group.class_name;
+      if (group.class_desc) entry.class_desc = group.class_desc;
+      entry.link_list = group.link_list.map((item) => {
+        const link = { name: item.name, link: item.link };
+        if (item.avatar) link.avatar = item.avatar;
+        if (item.descr) link.descr = item.descr;
+        return link;
+      });
+      return entry;
+    });
+    return window.jsyaml.dump(groups, { lineWidth: -1, noRefs: true, sortKeys: false });
+  }
+
+  async function saveLinkFile(message) {
+    // 每次保存前重新读取，拿到最新 sha，降低 409 的概率
+    const file = await readLinkFile();
+    const body = {
+      message,
+      content: encodeBase64Utf8(serializeLinkData()),
+      branch: BRANCH
+    };
+    if (file.sha) body.sha = file.sha;
+
+    const result = await api('/repos/' + OWNER + '/' + REPO + '/contents/' + encodePath(LINKS_PATH), {
+      method: 'PUT',
+      body: JSON.stringify(body)
+    });
+    state.linksSha = result && result.content ? result.content.sha : '';
+  }
+
+  async function loadLinks(force = false) {
+    if (state.linksLoading) return;
+    if (state.linksLoaded && !force) {
+      renderLinkGroups();
+      renderLinkGroupDetail();
+      return;
+    }
+
+    state.linksLoading = true;
+    setLinkStatus('加载中…');
+    try {
+      const file = await readLinkFile();
+      state.links = parseLinkData(file.text);
+      state.linksSha = file.sha;
+      state.linksLoaded = true;
+      if (state.linkGroupIndex >= state.links.length) state.linkGroupIndex = -1;
+      if (state.linkGroupIndex < 0 && state.links.length) state.linkGroupIndex = 0;
+      renderLinkGroups();
+      renderLinkGroupDetail();
+      setLinkStatus(state.links.length ? '' : '还没有分组，点「新建分组」开始');
+    } catch (error) {
+      if (error.status === 401) {
+        logout('登录已失效，请重新输入 Token。');
+        return;
+      }
+      setLinkStatus(errorText(error), true);
+    } finally {
+      state.linksLoading = false;
+    }
+  }
+
+  async function commitLinks(message, successText) {
+    if (state.linksSaving) return { ok: false, error: null };
+    state.linksSaving = true;
+    try {
+      await saveLinkFile(message);
+      state.linksLoaded = true;
+      renderLinkGroups();
+      renderLinkGroupDetail();
+      setLinkStatus('');
+      toastMessage(successText);
+      return { ok: true };
+    } catch (error) {
+      if (error.status === 401) {
+        logout('登录已失效，请重新输入 Token。');
+        return { ok: false, error: null };
+      }
+      return { ok: false, error };
+    } finally {
+      state.linksSaving = false;
+    }
+  }
+
+  function linkCommitError(error) {
+    if (error.status === 409) return '文件已被其他人修改，请点「刷新」后重试。';
+    return writeErrorText(error);
+  }
+
+  function renderLinkGroups() {
+    linkGroupList.textContent = '';
+    if (!state.links.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = '还没有友链分组';
+      linkGroupList.appendChild(empty);
+      return;
+    }
+
+    state.links.forEach((group, index) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'post-row' + (index === state.linkGroupIndex ? ' is-active' : '');
+      row.dataset.groupIndex = String(index);
+
+      const top = document.createElement('span');
+      top.className = 'post-row-top';
+      const title = document.createElement('span');
+      title.className = 'post-row-title';
+      title.textContent = group.class_name || '未命名分组';
+      const badge = document.createElement('span');
+      badge.className = 'diary-badge';
+      badge.textContent = String(group.link_list.length);
+      top.append(title, badge);
+
+      const meta = document.createElement('span');
+      meta.className = 'post-row-meta';
+      meta.textContent = group.class_desc || '暂无说明';
+
+      row.append(top, meta);
+      row.addEventListener('click', () => selectLinkGroup(index));
+      linkGroupList.appendChild(row);
+    });
+  }
+
+  function renderLinkGroupDetail() {
+    const group = state.links[state.linkGroupIndex];
+    if (!group) {
+      linkGroupView.hidden = true;
+      linkEmpty.hidden = false;
+      return;
+    }
+
+    linkEmpty.hidden = true;
+    linkGroupView.hidden = false;
+    linkGroupTitle.textContent = group.class_name || '未命名分组';
+    linkGroupDescText.textContent = group.class_desc || '';
+    linkGroupDescText.hidden = !group.class_desc;
+    renderLinkRows(group);
+  }
+
+  // 渲染时再校验一次：数据可能来自手工编辑的 YAML
+  function safeLinkHref(value) {
+    const url = typeof value === 'string' ? value.trim() : '';
+    if (/^https?:\/\//i.test(url) && !/[\s"'<>()\\`]/.test(url)) return url;
+    return '';
+  }
+
+  function safeAvatarSrc(value) {
+    const url = typeof value === 'string' ? value.trim() : '';
+    if (!url || /[\s"'<>()\\`]/.test(url)) return '';
+    if (/^https?:\/\//i.test(url)) return url;
+    if (url.startsWith('/') && !url.startsWith('//')) return url;
+    return '';
+  }
+
+  function renderLinkRows(group) {
+    linkList.textContent = '';
+    if (!group.link_list.length) {
+      const empty = document.createElement('div');
+      empty.className = 'link-list-empty';
+      empty.textContent = '这个分组还没有友链';
+      linkList.appendChild(empty);
+      return;
+    }
+
+    group.link_list.forEach((item, index) => {
+      const row = document.createElement('div');
+      row.className = 'link-row';
+
+      const avatar = document.createElement('img');
+      avatar.className = 'link-row-avatar';
+      avatar.alt = '';
+      avatar.loading = 'lazy';
+      avatar.src = safeAvatarSrc(item.avatar) || '/img/friend_404.gif';
+      avatar.addEventListener('error', () => {
+        avatar.src = '/img/friend_404.gif';
+      }, { once: true });
+
+      const body = document.createElement('div');
+      body.className = 'link-row-body';
+
+      const name = document.createElement('div');
+      name.className = 'link-row-name';
+      name.textContent = item.name || '未命名';
+
+      const href = safeLinkHref(item.link);
+      const url = document.createElement(href ? 'a' : 'span');
+      url.className = 'link-row-url';
+      url.textContent = item.link || '';
+      if (href) {
+        url.href = href;
+        url.target = '_blank';
+        url.rel = 'noopener noreferrer';
+      }
+
+      const descr = document.createElement('div');
+      descr.className = 'link-row-descr';
+      descr.textContent = item.descr || '';
+
+      body.append(name, url, descr);
+
+      const actions = document.createElement('div');
+      actions.className = 'link-row-actions';
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'ghost-btn small';
+      editBtn.textContent = '编辑';
+      editBtn.addEventListener('click', () => openLinkModal('link', index));
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'ghost-btn small danger';
+      deleteBtn.textContent = '删除';
+      deleteBtn.addEventListener('click', () => deleteLink(index));
+      actions.append(editBtn, deleteBtn);
+
+      row.append(avatar, body, actions);
+      linkList.appendChild(row);
+    });
+  }
+
+  function selectLinkGroup(index) {
+    state.linkGroupIndex = index;
+    renderLinkGroups();
+    renderLinkGroupDetail();
+  }
+
+  function setLinkAvatarPreview(src) {
+    linkAvatarPreview.textContent = '';
+    linkAvatarPreview.classList.toggle('is-empty', !src);
+    if (!src) {
+      const span = document.createElement('span');
+      span.textContent = '未选择';
+      linkAvatarPreview.appendChild(span);
+      return;
+    }
+    const image = document.createElement('img');
+    image.alt = '';
+    image.src = src;
+    linkAvatarPreview.appendChild(image);
+  }
+
+  function openLinkModal(mode, index = -1) {
+    if (mode === 'link' && !state.links[state.linkGroupIndex]) {
+      toastMessage('先选择一个分组', 'warn');
+      return;
+    }
+
+    state.linkModalMode = mode;
+    state.linkEditingIndex = index;
+
+    const isLink = mode === 'link';
+    if (isLink) {
+      linkModalTitle.textContent = index >= 0 ? '编辑友链' : '添加友链';
+    } else {
+      linkModalTitle.textContent = index >= 0 ? '编辑分组' : '新建分组';
+    }
+
+    document.querySelectorAll('[data-link-field]').forEach((element) => {
+      element.hidden = !isLink;
+    });
+    document.querySelectorAll('[data-group-field]').forEach((element) => {
+      element.hidden = isLink;
+    });
+
+    setLinkModalStatus('');
+
+    if (isLink) {
+      const group = state.links[state.linkGroupIndex];
+      const item = index >= 0 ? group.link_list[index] : null;
+      linkName.value = item ? item.name : '';
+      linkUrl.value = item ? item.link : '';
+      linkDescr.value = item ? item.descr : '';
+      linkAvatarUrl.value = item ? item.avatar : '';
+      setLinkAvatarPreview(item ? safeAvatarSrc(item.avatar) : '');
+    } else {
+      const group = index >= 0 ? state.links[index] : null;
+      linkGroupName.value = group ? group.class_name : '';
+      linkGroupDescInput.value = group ? group.class_desc : '';
+    }
+
+    linkModal.hidden = false;
+    window.setTimeout(() => {
+      (isLink ? linkName : linkGroupName).focus();
+    }, 30);
+  }
+
+  function closeLinkModal() {
+    linkModal.hidden = true;
+    state.linkModalMode = '';
+    state.linkEditingIndex = -1;
+  }
+
+  function textFieldError(value, label, max) {
+    if (!value) return '请填写' + label;
+    if (value.length > max) return label + '不能超过 ' + max + ' 个字符';
+    if (/[<>"'`\\]/.test(value)) return label + '里不能有 < > " \' ` \\ 这些字符';
+    return '';
+  }
+
+  function urlFieldError(value) {
+    if (!value) return '请填写链接';
+    if (value.length > 500) return '链接太长了';
+    if (!/^https?:\/\//i.test(value)) return '链接必须以 http:// 或 https:// 开头';
+    if (/[\s"'<>()\\`]/.test(value)) return '链接里不能有空格、引号、括号、尖括号';
+    return '';
+  }
+
+  function avatarFieldError(value) {
+    if (!value) return '';
+    if (value.length > 500) return '头像地址太长了';
+    const isHttp = /^https?:\/\//i.test(value);
+    const isSitePath = value.startsWith('/') && !value.startsWith('//');
+    if (!isHttp && !isSitePath) return '头像要填 http(s) 链接，或以 / 开头的站内路径';
+    if (/[\s"'<>()\\`]/.test(value)) return '头像地址里不能有空格、引号、括号、尖括号';
+    return '';
+  }
+
+  async function submitLinkModal() {
+    if (state.linksSaving) return;
+
+    if (state.linkModalMode === 'group') {
+      const name = linkGroupName.value.trim();
+      const desc = linkGroupDescInput.value.trim();
+      const error = textFieldError(name, '分组名称', 40);
+      if (error) {
+        setLinkModalStatus(error, true);
+        return;
+      }
+      if (desc.length > 120) {
+        setLinkModalStatus('分组说明不能超过 120 个字符', true);
+        return;
+      }
+
+      const targetIndex = state.linkEditingIndex;
+      const previousIndex = state.linkGroupIndex;
+      const snapshot = JSON.parse(JSON.stringify(state.links));
+
+      if (targetIndex >= 0 && state.links[targetIndex]) {
+        state.links[targetIndex].class_name = name;
+        state.links[targetIndex].class_desc = desc;
+      } else {
+        state.links.push({ class_name: name, class_desc: desc, link_list: [] });
+        state.linkGroupIndex = state.links.length - 1;
+      }
+
+      const result = await commitLinks(
+        'link: group "' + name + '"',
+        targetIndex >= 0 ? '分组已保存' : '分组已创建'
+      );
+      if (result.ok) {
+        closeLinkModal();
+        return;
+      }
+
+      state.links = snapshot;
+      state.linkGroupIndex = previousIndex;
+      renderLinkGroups();
+      renderLinkGroupDetail();
+      if (result.error) setLinkModalStatus(linkCommitError(result.error), true);
+      return;
+    }
+
+    const group = state.links[state.linkGroupIndex];
+    if (!group) {
+      setLinkModalStatus('分组不存在，请关闭弹窗后刷新', true);
+      return;
+    }
+
+    const name = linkName.value.trim();
+    const link = linkUrl.value.trim();
+    const avatar = linkAvatarUrl.value.trim();
+    const descr = linkDescr.value.trim();
+
+    const error = textFieldError(name, '名称', 60)
+      || urlFieldError(link)
+      || avatarFieldError(avatar);
+    if (error) {
+      setLinkModalStatus(error, true);
+      return;
+    }
+    if (descr.length > 120) {
+      setLinkModalStatus('描述不能超过 120 个字符', true);
+      return;
+    }
+
+    const entry = { name, link, avatar, descr };
+    const targetIndex = state.linkEditingIndex;
+    const snapshot = group.link_list.slice();
+
+    if (targetIndex >= 0 && group.link_list[targetIndex]) {
+      group.link_list[targetIndex] = entry;
+    } else {
+      group.link_list.push(entry);
+    }
+
+    const result = await commitLinks(
+      'link: ' + (targetIndex >= 0 ? 'update' : 'add') + ' "' + name + '"',
+      targetIndex >= 0 ? '友链已保存' : '友链已添加'
+    );
+    if (result.ok) {
+      closeLinkModal();
+      return;
+    }
+
+    group.link_list = snapshot;
+    renderLinkGroupDetail();
+    if (result.error) setLinkModalStatus(linkCommitError(result.error), true);
+  }
+
+  async function deleteLink(index) {
+    const group = state.links[state.linkGroupIndex];
+    if (!group) return;
+    const item = group.link_list[index];
+    if (!item) return;
+    if (!window.confirm('确定删除友链「' + item.name + '」吗？')) return;
+
+    const snapshot = group.link_list.slice();
+    group.link_list.splice(index, 1);
+
+    const result = await commitLinks('link: delete "' + item.name + '"', '友链已删除');
+    if (result.ok) return;
+
+    group.link_list = snapshot;
+    renderLinkGroupDetail();
+    if (result.error) toastMessage(linkCommitError(result.error), 'error');
+  }
+
+  async function deleteLinkGroup() {
+    const index = state.linkGroupIndex;
+    const group = state.links[index];
+    if (!group) return;
+
+    const label = group.class_name || '未命名分组';
+    if (!window.confirm('确定删除分组「' + label + '」及其 ' + group.link_list.length + ' 条友链吗？')) return;
+
+    const snapshot = state.links.slice();
+    state.links.splice(index, 1);
+    state.linkGroupIndex = state.links.length ? Math.min(index, state.links.length - 1) : -1;
+
+    const result = await commitLinks('link: group delete "' + label + '"', '分组已删除');
+    if (result.ok) return;
+
+    state.links = snapshot;
+    state.linkGroupIndex = index;
+    renderLinkGroups();
+    renderLinkGroupDetail();
+    if (result.error) toastMessage(linkCommitError(result.error), 'error');
+  }
+
+  async function prepareLinkAvatar(file) {
+    const isImage = (file.type && file.type.startsWith('image/'))
+      || /\.(jpe?g|png|webp|gif|svg)$/i.test(file.name || '');
+    if (!isImage) throw new Error('请选择图片文件');
+    if (file.size > 5 * 1024 * 1024) throw new Error('头像图片超过 5MB');
+
+    const url = URL.createObjectURL(file);
+    try {
+      const image = await loadImage(url);
+      const width = image.naturalWidth || image.width;
+      const height = image.naturalHeight || image.height;
+      if (!width || !height) throw new Error('图片无法读取');
+
+      const side = Math.min(width, height);
+      const canvas = document.createElement('canvas');
+      canvas.width = 200;
+      canvas.height = 200;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('无法处理图片');
+      context.drawImage(
+        image,
+        (width - side) / 2, (height - side) / 2, side, side,
+        0, 0, 200, 200
+      );
+
+      let blob = await canvasToBlob(canvas, 'image/webp', 0.9);
+      let ext = 'webp';
+      if (!blob || blob.type !== 'image/webp') {
+        blob = await canvasToBlob(canvas, 'image/png');
+        ext = 'png';
+      }
+      if (!blob) throw new Error('图片处理失败');
+      return { blob, ext };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function uploadLinkAvatar(file) {
+    const prepared = await prepareLinkAvatar(file);
+    const filename = 'link-' + Date.now() + '.' + prepared.ext;
+    const repoPath = LINKS_IMAGE_DIR + '/' + filename;
+    const content = await blobToBase64(prepared.blob);
+
+    await api('/repos/' + OWNER + '/' + REPO + '/contents/' + encodePath(repoPath), {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: 'link: ' + filename,
+        content,
+        branch: BRANCH
+      })
+    });
+
+    return { sitePath: '/' + repoPath.replace(/^source\//, '') };
+  }
+
+  async function handleLinkAvatarFile(event) {
+    const input = event.target;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file || state.uploadingLinkAvatar) return;
+
+    state.uploadingLinkAvatar = true;
+    linkAvatarUpload.disabled = true;
+    linkAvatarUpload.textContent = '上传中…';
+
+    try {
+      const result = await uploadLinkAvatar(file);
+      linkAvatarUrl.value = result.sitePath;
+      setLinkAvatarPreview(result.sitePath);
+      toastMessage('头像已上传，保存后生效');
+    } catch (error) {
+      if (error.status === 401) {
+        logout('登录已失效，请重新输入 Token。');
+        return;
+      }
+      setLinkModalStatus(writeErrorText(error), true);
+    } finally {
+      state.uploadingLinkAvatar = false;
+      linkAvatarUpload.disabled = false;
+      linkAvatarUpload.textContent = '上传图片';
+    }
+  }
+
   // ---------- 事件 ----------
 
   function bindEvents() {
@@ -1977,7 +2653,32 @@
     });
     avatarFile.addEventListener('change', handleAvatarFile);
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !avatarModal.hidden) closeAvatarModal();
+      if (event.key !== 'Escape') return;
+      if (!avatarModal.hidden) closeAvatarModal();
+      if (!linkModal.hidden) closeLinkModal();
+    });
+
+    document.querySelectorAll('.view-switch button').forEach((button) => {
+      button.addEventListener('click', () => switchAdminView(button.dataset.view));
+    });
+    linkRefreshBtn.addEventListener('click', () => loadLinks(true));
+    linkGroupNewBtn.addEventListener('click', () => openLinkModal('group', -1));
+    linkNewBtn.addEventListener('click', () => openLinkModal('link', -1));
+    linkGroupEditBtn.addEventListener('click', () => openLinkModal('group', state.linkGroupIndex));
+    linkGroupDeleteBtn.addEventListener('click', deleteLinkGroup);
+    linkModalClose.addEventListener('click', closeLinkModal);
+    linkModalCancel.addEventListener('click', closeLinkModal);
+    linkModalSave.addEventListener('click', submitLinkModal);
+    linkModal.addEventListener('click', (event) => {
+      if (event.target.classList.contains('modal-backdrop')) closeLinkModal();
+    });
+    linkAvatarUpload.addEventListener('click', () => {
+      linkAvatarFile.value = '';
+      linkAvatarFile.click();
+    });
+    linkAvatarFile.addEventListener('change', handleLinkAvatarFile);
+    linkAvatarUrl.addEventListener('input', () => {
+      setLinkAvatarPreview(safeAvatarSrc(linkAvatarUrl.value.trim()));
     });
 
     window.addEventListener('beforeunload', (event) => {
@@ -2036,6 +2737,22 @@
         if (post) openEditPost(post);
       },
       buildPayload: buildEditorPayload,
+      setLinks(links) {
+        state.links = Array.isArray(links) ? links : [];
+        state.linksLoaded = true;
+        state.linkGroupIndex = state.links.length ? 0 : -1;
+        switchAdminView('links');
+        renderLinkGroups();
+        renderLinkGroupDetail();
+      },
+      getLinkState() {
+        return {
+          groups: state.links.length,
+          links: state.links.reduce((total, group) => total + group.link_list.length, 0),
+          index: state.linkGroupIndex,
+          loaded: state.linksLoaded
+        };
+      },
       getState() {
         return {
           editing: state.editing ? { mode: state.editing.mode, path: state.editing.path } : null,

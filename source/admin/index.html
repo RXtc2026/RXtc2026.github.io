@@ -76,8 +76,12 @@
           <span id="repo-label">RXtc2026.github.io</span>
         </div>
       </div>
+      <nav class="view-switch" role="tablist" aria-label="管理视图">
+        <button type="button" class="is-active" data-view="posts">文章</button>
+        <button type="button" data-view="links">友链</button>
+      </nav>
       <div class="top-actions">
-        <span class="badge">P3 · 封面与图片</span>
+        <span class="badge">P4 · 友链管理</span>
         <span id="user-label" class="user-label"></span>
         <button id="avatar-btn" class="ghost-btn" type="button">头像</button>
         <a class="ghost-btn" href="/" target="_blank" rel="noopener noreferrer">查看站点</a>
@@ -85,7 +89,7 @@
       </div>
     </header>
 
-    <main class="layout">
+    <main class="layout" id="posts-layout">
       <aside class="list-panel">
         <div class="panel-head">
           <h2>文章</h2>
@@ -216,6 +220,43 @@
       </section>
     </main>
 
+    <!-- 友链管理 -->
+    <main class="layout links-layout" id="links-layout" hidden>
+      <aside class="list-panel">
+        <div class="panel-head">
+          <h2>友链分组</h2>
+          <div class="panel-actions">
+            <button id="link-group-new" class="ghost-btn small" type="button">新建分组</button>
+            <button id="link-refresh" class="ghost-btn small" type="button">刷新</button>
+          </div>
+        </div>
+        <div id="link-status" class="status" aria-live="polite"></div>
+        <div id="link-group-list" class="post-list"></div>
+        <div class="list-foot">保存会写入 source/_data/link.yml</div>
+      </aside>
+
+      <section class="detail-panel">
+        <div id="link-empty" class="empty">选择分组查看友链</div>
+        <article id="link-group-view" hidden>
+          <div class="detail-head">
+            <div>
+              <h2 id="link-group-title"></h2>
+              <p id="link-group-desc" class="link-group-desc"></p>
+            </div>
+            <div class="detail-actions">
+              <button id="link-group-edit" class="ghost-btn small" type="button">编辑分组</button>
+              <button id="link-group-delete" class="ghost-btn small danger" type="button">删除分组</button>
+            </div>
+          </div>
+          <div class="link-toolbar">
+            <h3>友链</h3>
+            <button id="link-new" class="ghost-btn small" type="button">添加友链</button>
+          </div>
+          <div id="link-list" class="link-list"></div>
+        </article>
+      </section>
+    </main>
+
     <input id="import-file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden>
 
     <div id="avatar-modal" class="modal" hidden>
@@ -233,6 +274,58 @@
             <input id="avatar-file" type="file" accept="image/*" hidden>
             <p id="avatar-status" class="modal-status" hidden></p>
           </div>
+        </div>
+      </div>
+    </div>
+    <div id="link-modal" class="modal" hidden>
+      <div class="modal-backdrop"></div>
+      <div class="modal-card modal-card--wide" role="dialog" aria-modal="true" aria-labelledby="link-modal-title">
+        <div class="modal-head">
+          <h2 id="link-modal-title">添加友链</h2>
+          <button id="link-modal-close" class="ghost-btn small" type="button">关闭</button>
+        </div>
+
+        <div class="link-form">
+          <div class="field full" data-link-field>
+            <label for="link-name">名称</label>
+            <input id="link-name" type="text" maxlength="60" autocomplete="off" placeholder="对方博客名">
+          </div>
+          <div class="field full" data-link-field>
+            <label for="link-url">链接</label>
+            <input id="link-url" type="text" maxlength="500" autocomplete="off" placeholder="https://example.com">
+          </div>
+          <div class="field full" data-link-field>
+            <label>头像</label>
+            <div class="cover-row">
+              <div id="link-avatar-preview" class="link-avatar-preview is-empty"><span>未选择</span></div>
+              <div class="cover-controls">
+                <button id="link-avatar-upload" class="ghost-btn small" type="button">上传图片</button>
+                <input id="link-avatar-file" type="file" accept="image/*" hidden>
+              </div>
+            </div>
+            <input id="link-avatar-url" class="cover-url" type="text" maxlength="500" autocomplete="off"
+                   placeholder="或粘贴图片 URL / 站内路径">
+          </div>
+          <div class="field full" data-link-field>
+            <label for="link-descr">描述</label>
+            <input id="link-descr" type="text" maxlength="120" autocomplete="off" placeholder="一句话介绍">
+          </div>
+
+          <div class="field full" data-group-field hidden>
+            <label for="link-group-name">分组名称</label>
+            <input id="link-group-name" type="text" maxlength="40" autocomplete="off" placeholder="朋友们">
+          </div>
+          <div class="field full" data-group-field hidden>
+            <label for="link-group-desc-input">分组说明</label>
+            <input id="link-group-desc-input" type="text" maxlength="120" autocomplete="off" placeholder="一些值得看的博客">
+          </div>
+        </div>
+
+        <p id="link-modal-status" class="modal-status" hidden></p>
+
+        <div class="modal-actions">
+          <button id="link-modal-cancel" class="ghost-btn small" type="button">取消</button>
+          <button id="link-modal-save" class="primary-btn small" type="button">保存</button>
         </div>
       </div>
     </div>

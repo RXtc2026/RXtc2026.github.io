@@ -160,3 +160,87 @@ hexo.extend.filter.register('before_generate', function () {
     sanitizeTaxonomy(hexo.model('Tag'), '未命名标签')
   ]);
 }, 1);
+
+// ---------- 友链数据（source/_data/link.yml） ----------
+// Butterfly 的 flink.pug 会把 name/descr/link/avatar 直接拼进 HTML 再
+// insertAdjacentHTML，不转义；管理台写入前会校验，这里做构建时兜底。
+
+const LINK_NAME_MAX = 60;
+const LINK_DESC_MAX = 120;
+const LINK_URL_MAX = 500;
+const URL_BREAK_RE = /[\u0000-\u001f\u007f\s"'<>()\\`]/;
+
+function clip(value, max) {
+  const text = cleanText(value);
+  if (typeof text !== 'string') return '';
+  return text.length > max ? text.slice(0, max) : text;
+}
+
+// 友链必须是指向外部站点的绝对地址。
+function cleanLinkUrl(value) {
+  const url = typeof value === 'string' ? value.trim() : '';
+  if (!url || url.length > LINK_URL_MAX) return '';
+  if (URL_BREAK_RE.test(url)) return '';
+  if (!/^https?:\/\//i.test(url)) return '';
+  return url;
+}
+
+// 头像允许外链，或站内 /images/links/... 这种路径；拒绝协议相对地址。
+function cleanAvatarUrl(value) {
+  const url = typeof value === 'string' ? value.trim() : '';
+  if (!url || url.length > LINK_URL_MAX) return '';
+  if (URL_BREAK_RE.test(url)) return '';
+  if (/^https?:\/\//i.test(url)) return url;
+  if (url.startsWith('/') && !url.startsWith('//')) return url;
+  return '';
+}
+
+function sanitizeLinkData(input) {
+  if (!Array.isArray(input)) return [];
+
+  const groups = [];
+  input.forEach((group) => {
+    if (!group || typeof group !== 'object') return;
+
+    const className = clip(group.class_name, 40);
+    const classDesc = clip(group.class_desc, LINK_DESC_MAX);
+    const list = Array.isArray(group.link_list) ? group.link_list : [];
+    const links = [];
+
+    list.forEach((item) => {
+      if (!item || typeof item !== 'object') return;
+      const link = cleanLinkUrl(item.link);
+      const name = clip(item.name, LINK_NAME_MAX);
+      // 没有名字或链接非法的条目直接丢弃，避免渲染出可注入的卡片
+      if (!link || !name) return;
+      links.push({
+        name,
+        link,
+        avatar: cleanAvatarUrl(item.avatar),
+        descr: clip(item.descr, LINK_DESC_MAX)
+      });
+    });
+
+    if (!className && !links.length) return;
+    const next = {};
+    if (className) next.class_name = className;
+    if (classDesc) next.class_desc = classDesc;
+    next.link_list = links;
+    groups.push(next);
+  });
+
+  return groups;
+}
+
+// _runGenerators() 会在 before_generate 之后自行 invalidate 并重建 locals，
+// 所以这里只要把 Data 模型里的数据换掉即可。
+hexo.extend.filter.register('before_generate', function () {
+  const doc = hexo.model('Data').findById('link');
+  if (!doc || doc.data == null) return;
+
+  const next = sanitizeLinkData(doc.data);
+  if (JSON.stringify(next) === JSON.stringify(doc.data)) return;
+
+  doc.data = next;
+  doc.save();
+}, 2);

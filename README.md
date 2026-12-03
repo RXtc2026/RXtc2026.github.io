@@ -114,15 +114,39 @@ git push
 
 ---
 
-## 管理台（P3 · 封面与图片）
+## 管理台（P4 · 友链管理）
 
 地址：<https://rxtc2026.github.io/admin/>
 
-P3 已实现：GitHub Token 登录、文章/草稿列表、Markdown 分栏编辑、实时预览、新建/编辑/保存/删除、导入本地 Markdown、封面选择（上传 / 图库 / URL / 使用默认）和正文图片上传，以及未保存提醒、冲突和权限错误提示。
+已实现：GitHub Token 登录、文章/草稿列表、Markdown 分栏编辑、实时预览、新建/编辑/保存/删除、导入本地 Markdown、封面选择（上传 / 图库 / URL / 使用默认）、正文图片上传，以及未保存提醒、冲突和权限错误提示。
+
+顶部「文章 / 友链」切换视图。友链视图里可以管理分组和友链：新建/编辑/删除分组，添加/编辑/删除友链，友链头像支持上传（自动裁成 200×200、压缩成 WebP，存到 `source/images/links/`）或直接填 URL。
 
 封面会写入 front-matter 的 `cover`，显示在首页文章卡片上；不选则使用 `_config.butterfly.yml` 里的默认封面。正文图片会插入 Markdown，并上传到 `source/images/posts/<slug>/`；封面图片上传到 `source/images/covers/`。每次上传会单独提交一次，超过 10MB 的图片会被拒绝，大图会自动压缩。
 
 头像：管理台右上角「头像」→ 上传新头像，自动裁成 400×400、压缩后上传，并更新 `_config.butterfly.yml` 的 `avatar.img`，约 1 分钟后博客侧边栏生效。
+
+---
+
+## 友链
+
+页面地址：<https://rxtc2026.github.io/link/>
+
+数据存在 `source/_data/link.yml`，用的是 Butterfly 原生格式：
+
+```yaml
+- class_name: 朋友们
+  class_desc: 一些值得看的博客
+  link_list:
+    - name: 某某的博客
+      link: https://example.com
+      avatar: https://example.com/avatar.png
+      descr: 一句话介绍
+```
+
+管理台保存时会重写整个文件（`jsyaml.dump`），手写的注释和空行会丢，所以第一次保存后建议统一用管理台维护。文件不存在时第一次保存会自动创建。
+
+写入前会校验：`link` 必须是 `http(s)://` 绝对地址，`avatar` 只能是 `http(s)` 外链或 `/` 开头的站内路径，名称/描述不允许 `< > " ' \`` 这些字符。构建时 `scripts/sanitize-content.js` 还会再清洗一次，因为主题的 `flink.pug` 是把这些字段直接拼进 HTML 的，不转义。
 
 ## GitHub OAuth 登录（可选）
 
@@ -154,7 +178,7 @@ P3 已实现：GitHub Token 登录、文章/草稿列表、Markdown 分栏编辑
 - 不要把 Token 写进文件、提交到 Git 或发给别人
 - 管理台页面是公开的，但所有写操作都依赖 Token 授权
 - `source/admin/` 在 `_config.yml` 的 `skip_render` 中，Hexo 不渲染它
-- 构建时由 `scripts/sanitize-post-html.js` 使用 `sanitize-html` 清洗正文，移除 `script`、`iframe`、事件属性和 `javascript:` URL；front-matter 的标题、描述、封面/顶部图、分类/标签也会清洗。管理台的 DOMPurify 只保护后台预览，公开页面以构建时清洗为准。
+- 构建时由 `scripts/sanitize-content.js` 使用 `sanitize-html` 清洗正文，移除 `script`、`iframe`、事件属性和 `javascript:` URL；front-matter 的标题、描述、封面/顶部图、分类/标签，以及 `source/_data/link.yml` 的友链数据也会清洗。管理台的 DOMPurify 只保护后台预览，公开页面以构建时清洗为准。
 
 ---
 
@@ -180,13 +204,16 @@ P3 已实现：GitHub Token 登录、文章/草稿列表、Markdown 分栏编辑
 ├── .github/workflows/deploy.yml   # 自动部署流水线
 ├── source/
 │   ├── _posts/                    # 文章（Markdown）
+│   ├── _data/link.yml             # 友链数据（管理台维护，首次保存时创建）
 │   ├── about/                     # 关于页
+│   ├── link/                      # 友链页
 │   ├── archives/                  # 归档页
 │   ├── categories/                # 分类页
 │   ├── tags/                      # 标签页
 │   ├── img/                       # 站点图片（SVG）
 │   ├── admin/                     # 管理台（skip_render，原样部署）
 │   └── demo/                      # 练习作品（原样部署，不做渲染）
+├── scripts/                       # Hexo 构建脚本（首页排除日记、内容清洗）
 ├── scaffolds/                     # 新建文章/页面的模板
 ├── materials/                     # 学习素材，不参与部署
 ├── _config.yml                    # 站点配置
