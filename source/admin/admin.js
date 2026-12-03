@@ -2498,18 +2498,24 @@
       if (!width || !height) throw new Error('图片无法读取');
 
       const side = Math.min(width, height);
+      // 友链卡片会把图放大到约 250×156，高分辨率屏幕上需要 2~3 倍像素。
+      // 用小图强制放大只会更糊，所以最多输出 720，原图更小就保持原尺寸。
+      const target = Math.min(720, Math.round(side));
+
       const canvas = document.createElement('canvas');
-      canvas.width = 200;
-      canvas.height = 200;
+      canvas.width = target;
+      canvas.height = target;
       const context = canvas.getContext('2d');
       if (!context) throw new Error('无法处理图片');
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
       context.drawImage(
         image,
         (width - side) / 2, (height - side) / 2, side, side,
-        0, 0, 200, 200
+        0, 0, target, target
       );
 
-      let blob = await canvasToBlob(canvas, 'image/webp', 0.9);
+      let blob = await canvasToBlob(canvas, 'image/webp', 0.92);
       let ext = 'webp';
       if (!blob || blob.type !== 'image/webp') {
         blob = await canvasToBlob(canvas, 'image/png');

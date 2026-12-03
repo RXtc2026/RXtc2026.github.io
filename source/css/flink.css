@@ -58,11 +58,6 @@
   height: 100%;
   object-fit: cover;
   object-position: center top;
-  transition: transform 0.35s ease;
-}
-
-#article-container .flink .flink-list > .flink-list-item:hover .flink-item-icon img {
-  transform: scale(1.04);
 }
 
 /* 文字区 */
