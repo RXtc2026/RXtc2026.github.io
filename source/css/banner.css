@@ -25,6 +25,8 @@
 @media (max-width: 900px) {
   #page-header.full_page {
     height: min(60vh, 340px);
+    /* iOS Safari 的 vh 按「地址栏收起」算，用 dvh 跟随实际可视高度 */
+    height: min(60dvh, 340px);
     background-attachment: scroll;
     background-position: center 28%;
   }
