@@ -1,6 +1,10 @@
 ---
-title: ADCTF2026safe_php
+title: CTF题解
 date: 2026-12-15 15:58:00
+tags:
+  - CTF
+description: 拼尽全力也无法战胜吗？
+cover: /images/covers/cover-1797321775857.jpg
 ---
 
 #### **safe_php**
