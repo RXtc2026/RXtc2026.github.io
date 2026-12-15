@@ -147,7 +147,7 @@ YToyOntzOjY6ImRyaXZlciI7czo1OiJteXNxbCI7czo2OiJwcmVmaXgiO3M6MToieCI7fQ==
 curl.exe -i "http://134.175.144.66:30272/migrate.php?initialize=1" -H "Referer: http://134.175.144.66:30272/" -H "Cookie: init_state=YToyOntzOjY6ImRyaXZlciI7czo1OiJteXNxbCI7czo2OiJwcmVmaXgiO3M6MToieCI7fQ=="
 ```
 
-![image-20261207011324820](E:\截图\image-20261207011324820.png)
+![image-20261207011324820](/images/posts/ADCTF2026safe_php/image-20261207011324820.png)
 
 返回 `不支持的存储驱动。` —— 既没回「已完成初始化」也没回第 1 步表单，说明已穿过 `unserialize` 与门 4，进入 `new Driver()` 后才失败，那就是这个入口真的可以用嘛
 
@@ -213,7 +213,7 @@ echo base64_encode(serialize(array(
 
 我是用kali跑的，所以不一定完全适配
 
-![image-20261207011754334](E:\截图\image-20261207011754334.png)
+![image-20261207011754334](/images/posts/ADCTF2026safe_php/image-20261207011754334.png)
 
 反序列化后的结构是
 
@@ -265,11 +265,11 @@ FLAG=flag{yOu_haVE_IEaRneD_H0W_TO-fInD-and-eXPloIT_A_pOp_CH@in-in-php-unserializ
 flag{yOu_haVE_IEaRneD_H0W_TO-fInD-and-eXPloIT_A_pOp_CH@in-in-php-unserialization0}
 ```
 
-![image-20261207010846119](E:\截图\image-20261207010846119.png)
+![image-20261207010846119](/images/posts/ADCTF2026safe_php/image-20261207010846119.png)
 
-![image-20261207010900354](E:\截图\image-20261207010900354.png)
+![image-20261207010900354](/images/posts/ADCTF2026safe_php/image-20261207010900354.png)
 
-![image-20261207010912051](E:\截图\image-20261207010912051.png)
+![image-20261207010912051](/images/posts/ADCTF2026safe_php/image-20261207010912051.png)
 
 到这里就结束这道题
 
@@ -324,9 +324,9 @@ curl.exe -i http://134.175.144.66:31214/api/trash //307
 
 响应里会带 `Location: /api/gallery`，告诉你跳去哪儿。**`-i` 必须加**，否则重定向那行头看不见
 
-![image-20261207133121464](E:\截图\image-20261207133121464.png)
+![image-20261207133121464](/images/posts/ADCTF2026safe_php/image-20261207133121464.png)
 
-![image-20261207133246895](E:\截图\image-20261207133246895.png)
+![image-20261207133246895](/images/posts/ADCTF2026safe_php/image-20261207133246895.png)
 
 
 
@@ -339,7 +339,7 @@ fsutil file createnew big.png 1100000
 curl.exe -i -F "image=@big.png;filename=big.png;type=image/png" "http://134.175.144.66:30151/api/gallery"
 ```
 
-![image-20261207133800165](E:\截图\image-20261207133800165.png)
+![image-20261207133800165](/images/posts/ADCTF2026safe_php/image-20261207133800165.png)
 
 
 
@@ -369,7 +369,7 @@ print("Headers:", dict(r.headers))
 print("Body:", r.text)
 ```
 
-![image-20261207134453986](E:\截图\image-20261207134453986.png)
+![image-20261207134453986](/images/posts/ADCTF2026safe_php/image-20261207134453986.png)
 
 关键在
 
@@ -399,7 +399,7 @@ headers = {
 curl.exe -i -X DELETE http://134.175.144.66:30151/
 ```
 
-![image-20261207135603643](E:\截图\image-20261207135603643.png)
+![image-20261207135603643](/images/posts/ADCTF2026safe_php/image-20261207135603643.png)
 
 
 
@@ -415,11 +415,11 @@ curl.exe -i -X DELETE http://134.175.144.66:30151/
 
 我直接删了不就行了,curl会自动补上所以直接抓包
 
-![image-20261207141215332](E:\截图\image-20261207141215332.png)
+![image-20261207141215332](/images/posts/ADCTF2026safe_php/image-20261207141215332.png)
 
 把这个删了
 
-![image-20261207141413992](E:\截图\image-20261207141413992.png)
+![image-20261207141413992](/images/posts/ADCTF2026safe_php/image-20261207141413992.png)
 
 注意记得把设置关了，不然会自动补上
 
@@ -435,7 +435,7 @@ curl.exe  -i -H 'If-Match: "x"'http://134.175.144.66:30837/
 
 
 
-![image-20261207141906932](E:\截图\image-20261207141906932.png)
+![image-20261207141906932](/images/posts/ADCTF2026safe_php/image-20261207141906932.png)
 
 
 
@@ -449,7 +449,7 @@ $u = "$H/" + ('A' * 9000)
 curl.exe -i -o NUL -w "%{http_code}`n" "$u"
 ```
 
-![image-20261207142338954](E:\截图\image-20261207142338954.png)
+![image-20261207142338954](/images/posts/ADCTF2026safe_php/image-20261207142338954.png)
 
 
 
@@ -461,7 +461,7 @@ curl.exe -i -o NUL -w "%{http_code}`n" "$u"
 curl.exe  -i -F "image=@t.txt;filename=t.png;type=text/plain" http://134.175.144.66:30837/api/gallery
 ```
 
-![image-20261207142711297](E:\截图\image-20261207142711297.png)
+![image-20261207142711297](/images/posts/ADCTF2026safe_php/image-20261207142711297.png)
 
 
 
@@ -473,7 +473,7 @@ curl.exe  -i -F "image=@t.txt;filename=t.png;type=text/plain" http://134.175.144
 curl -i http://134.175.144.66:30837/api/teapot
 ```
 
-![image-20261207143018339](E:\截图\image-20261207143018339.png)
+![image-20261207143018339](/images/posts/ADCTF2026safe_php/image-20261207143018339.png)
 
 
 
@@ -490,7 +490,7 @@ curl.exe -i -F "image=@t.txt;filename=over.png;type=image/png" "http://134.175.1
 
 
 
-![image-20261207143321124](E:\截图\image-20261207143321124.png)
+![image-20261207143321124](/images/posts/ADCTF2026safe_php/image-20261207143321124.png)
 
 
 
@@ -510,16 +510,16 @@ $w.Flush()
 $tcp.Close()
 ```
 
-![image-20261207143713761](E:\截图\image-20261207143713761.png)
+![image-20261207143713761](/images/posts/ADCTF2026safe_php/image-20261207143713761.png)
 
 
 
 到此为止张老师也结束了
 
-![be75f608366ccd3acd568064e149c0ea](E:\截图\be75f608366ccd3acd568064e149c0ea.png)
+![be75f608366ccd3acd568064e149c0ea](/images/posts/ADCTF2026safe_php/be75f608366ccd3acd568064e149c0ea.png)
 
-![2ea954ef67f5efbdf1cc10312d77b7e1](E:\截图\2ea954ef67f5efbdf1cc10312d77b7e1.png)
+![2ea954ef67f5efbdf1cc10312d77b7e1](/images/posts/ADCTF2026safe_php/2ea954ef67f5efbdf1cc10312d77b7e1.png)
 
-![03c95adf7418822dd17556a75b9b60b9](E:\截图\03c95adf7418822dd17556a75b9b60b9.png)
+![03c95adf7418822dd17556a75b9b60b9](/images/posts/ADCTF2026safe_php/03c95adf7418822dd17556a75b9b60b9.png)
 
 拼出来就是flag
