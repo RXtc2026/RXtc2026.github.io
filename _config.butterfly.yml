@@ -253,5 +253,6 @@ inject:
     - '<link rel="stylesheet" href="/css/share.css">'
     - '<link rel="stylesheet" href="/css/banner.css">'
     - '<link rel="stylesheet" href="/css/flink.css">'
+    - '<link rel="stylesheet" href="/css/home.css">'
   bottom:
     - '<script src="/js/share.js" defer></script>'

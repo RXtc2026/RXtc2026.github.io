@@ -1,0 +1,58 @@
+/* 主页文章卡片：与友链卡片一致的蓝框内缩样式 */
+#recent-posts .recent-post-item {
+  padding: 14px;
+  overflow: hidden;
+  border: 1px solid #bae6fd;
+  border-radius: 14px;
+  background: var(--card-bg);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#recent-posts .recent-post-item:hover {
+  transform: translateY(-3px);
+  border-color: #7dd3fc;
+  box-shadow: 0 10px 24px rgba(14, 165, 233, 0.16);
+}
+
+/* 封面图内缩并跟随卡片圆角 */
+#recent-posts .recent-post-item .post_cover {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* 文字区：配合卡片 14px 内边距，避免两层 padding 叠加过大 */
+#recent-posts .recent-post-item > .recent-post-info {
+  padding: 16px 4px 6px;
+}
+
+#recent-posts .recent-post-item > .recent-post-info.no-cover {
+  padding: 20px 8px 10px;
+}
+
+/* 标题用蓝色，和友链卡片名称一致 */
+#recent-posts .recent-post-item > .recent-post-info > .article-title {
+  color: #0369a1;
+}
+
+#recent-posts .recent-post-item > .recent-post-info > .article-title:hover {
+  color: #0284c7;
+}
+
+/* 深色模式 */
+[data-theme='dark'] #recent-posts .recent-post-item {
+  border-color: rgba(125, 211, 252, 0.28);
+  box-shadow: none;
+}
+
+[data-theme='dark'] #recent-posts .recent-post-item:hover {
+  border-color: rgba(125, 211, 252, 0.55);
+}
+
+[data-theme='dark'] #recent-posts .recent-post-item > .recent-post-info > .article-title {
+  color: #7dd3fc;
+}
+
+[data-theme='dark'] #recent-posts .recent-post-item > .recent-post-info > .article-title:hover {
+  color: #bae6fd;
+}
